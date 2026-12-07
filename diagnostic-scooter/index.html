@@ -260,7 +260,7 @@ footer{font-size:14px}
 <div class="grid2" style="margin-top:18px">
 <div><h3>Panne 1 : le moteur cale et s'étouffe</h3><div class="rank" id="rankA"></div></div>
 <div><h3>Panne 2 : le démarreur</h3><div class="rank" id="rankB"></div>
-<div class="note" style="margin-top:22px"><b>Pourquoi je mets l'alimentation en essence en tête.</b> Un circuit de départ à froid défaillant explique les calages à froid, mais pas le lien avec le niveau du réservoir. Un robinet à dépression fatigué, un filtre encrassé ou une mise à l'air bouchée expliquent les deux. Ils expliquent aussi pourquoi le démarreur tourne sans que le moteur prenne après un calage : la cuve s'est vidée et le moteur repart à mesure qu'elle se remplit. Les deux causes peuvent s'additionner : le moteur est trop pauvre à froid, et chaque baisse du débit d'essence le fait caler.</div>
+<div class="note" style="margin-top:22px"><b>L'indice décisif : la poignée ouverte.</b> Tu ouvres les gaz, le régime remonte, puis il retombe alors que tu n'as pas bougé la poignée. Un mélange trop pauvre au ralenti serait corrigé en ouvrant les gaz, parce qu'un autre circuit du carbu prend le relais. Ici, le moteur vide la petite réserve de la cuve plus vite que l'essence n'y arrive : il prend des tours, puis s'étouffe. C'est la signature d'un manque d'alimentation.<br><br><b>Pourquoi je mets l'alimentation en essence en tête.</b> Un circuit de départ à froid défaillant explique les calages à froid, mais pas le lien avec le niveau du réservoir. Un robinet à dépression fatigué, un filtre encrassé ou une mise à l'air bouchée expliquent les deux. Ils expliquent aussi pourquoi le démarreur tourne sans que le moteur prenne après un calage : la cuve s'est vidée et le moteur repart à mesure qu'elle se remplit. Les deux causes peuvent s'additionner : le moteur est trop pauvre à froid, et chaque baisse du débit d'essence le fait caler.</div>
 </div></div>
 </div></section>
 
@@ -324,13 +324,13 @@ footer{font-size:14px}
 const S=[
 ['s1','Démarreur tourne puis décroche'],['s2','Bouton sans effet, puis ça débloque'],['s3','Régime monte puis chute, cale à froid'],
 ['s4','Ralenti instable à chaud, puis se stabilise'],['s5','Après calage : tourne sans prendre'],['s6','Pire sous 60 % de réservoir'],
-['s7','Pire quand il fait froid'],['s8','20–30 km/h max à froid'],['s9','Cale au feu les 5–10 premières min'],['s10','Petite fuite d\'huile']];
+['s7','Pire quand il fait froid'],['s8','20–30 km/h max à froid'],['s9','Cale au feu les 5–10 premières min'],['s10','Petite fuite d\'huile'],['s11','Poignée ouverte : remonte puis rechute']];
 const H=[
-{id:'fuel',g:'A',n:'Alimentation en essence restreinte (robinet à dépression, filtre, mise à l\'air, durite)',p:8,x:{s3:2,s5:2,s6:2,s7:1,s8:2,s9:2}},
-{id:'choke',g:'A',n:'Starter automatique faible ou qui se coupe trop tôt',p:7,x:{s3:2,s4:1,s5:1,s7:2,s8:2,s9:2}},
+{id:'fuel',g:'A',n:'Alimentation en essence restreinte (robinet à dépression, filtre, mise à l\'air, durite)',p:10,x:{s3:2,s5:2,s6:2,s7:1,s8:2,s9:2,s11:2}},
+{id:'choke',g:'A',n:'Starter automatique faible ou qui se coupe trop tôt',p:6,x:{s3:2,s4:1,s5:1,s7:2,s8:2,s9:2,s11:1}},
 {id:'pilot',g:'A',n:'Circuit de ralenti encrassé (gicleur #35, vis de richesse)',p:6,x:{s3:2,s4:2,s7:1,s8:1,s9:2}},
 {id:'leak',g:'A',n:'Prise d\'air (pipe d\'admission fissurée, joint, durite de dépression)',p:6,x:{s3:2,s4:2,s6:1,s7:1,s9:2}},
-{id:'level',g:'A',n:'Niveau de cuve bas ou membrane du carbu abîmée',p:3,x:{s6:1,s8:2,s3:1}},
+{id:'level',g:'A',n:'Niveau de cuve bas ou membrane du carbu abîmée',p:4,x:{s6:1,s8:2,s3:1,s11:2}},
 {id:'valve',g:'A',n:'Jeu aux soupapes trop serré, compression faible (4T)',p:3,x:{s5:1,s7:2,s3:1}},
 {id:'ign',g:'A',n:'Allumage faible (antiparasite, fil HT, bobine)',p:2,x:{s5:1,s7:1}},
 {id:'bendix',g:'B',n:'Lanceur (bendix) ou roue libre qui patine',p:8,x:{s1:2,s5:1}},

@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostic Kymco Agility City 50</title>
+<meta name="claude:search" content="Dossier de diagnostic d'un scooter 50 cm³ qui démarre mal à froid et cale pendant la chauffe. On clique sur les organes d'un schéma moteur animé (réservoir, robinet à dépression, carburateur, starter automatique, cylindre, démarreur), on lit les hypothèses classées et on note le résultat de chaque test pour mettre le classement à jour. Style fiche d'atelier technique, blanc et graphite avec un accent rouge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinique, précis, comme un chef d'atelier qui explique à son client
+   IDEA: la fiche de diagnostic d'atelier avec la planche éclatée du manuel constructeur
+   PICTURE: schéma en coupe du scooter, interactif et animé (cycle 4 temps, flux essence/air)
+   COLOUR & TYPE: blanc, graphite, rouge Kymco en accent ; essence ambre, air bleu ; Barlow Condensed + Barlow
+   LAYOUT: schéma en tête, panneau d'organe à droite (dessous sur mobile), puis verdict, matrice, plan de tests */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1214);--ink:light-dark(#14171a,#e8ebee);--mut:light-dark(#59626b,#9aa4ad);
+--line:light-dark(#d8dde2,#2a3137);--pan:light-dark(#f3f5f7,#171c20);--red:light-dark(#cf2a1f,#ff5a4d);
+--fuel:light-dark(#d98a00,#f0a92a);--air:light-dark(#2a74b8,#5aa6ec);--metal:light-dark(#9aa3ab,#5d6870);
+--metal2:light-dark(#c9cfd4,#3b444b);--dark:light-dark(#2b3136,#cfd5da);--ok:light-dark(#1d7f4e,#4cc68a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:14px}h3{font-size:22px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--pan)}
+.mut{color:var(--mut)}.small{font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:600;font-size:15px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--pan)}
+header.band{padding-bottom:16px}
+.lead{font-size:18px;max-width:72ch}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--pan)}
+.ctrl label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+button,.seg button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.part:focus-visible{outline:3px solid var(--air);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=range]{width:150px;accent-color:var(--fuel);min-height:44px}
+svg#eng{display:block;width:100%;height:auto;touch-action:manipulation}
+.part{cursor:pointer}.part:hover .sk,.part.on .sk{stroke:var(--red);stroke-width:3}
+.lbl{font:600 17px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;pointer-events:none}
+.lbl.s{font-size:14px;fill:var(--mut)}
+@media(max-width:600px){.lbl{display:none}}
+.verdict{padding:12px 14px;border-top:1px solid var(--line);font-weight:600;display:flex;gap:10px;align-items:flex-start}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;margin-top:5px;background:var(--ok)}
+.dot.w{background:var(--fuel)}.dot.r{background:var(--red)}
+aside.panel{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--pan);position:relative}
+@media(min-width:981px){aside.panel{position:sticky;top:64px}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chips button{min-height:40px;font-size:14px;padding:0 10px}
+.chips button.on{border-color:var(--red);color:var(--red)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:20px;border:1px solid var(--line);margin:0 4px 4px 0}
+.tag.hi{border-color:var(--red);color:var(--red)}
+ul.t{padding-left:20px;margin:6px 0 12px}ul.t li{margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.rank{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:4px 12px;align-items:center}
+.row b{font-weight:600}.row .n{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.bar{grid-column:1/-1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:6px;transition:width .4s}
+.row.lo .bar i{background:var(--metal)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--mut)}
+td.c{text-align:center;font-size:18px;color:var(--red)}
+.scroll{overflow-x:auto}
+.steps{counter-reset:s;display:grid;gap:14px;padding:0;margin:0;list-style:none}
+.steps>li{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg);display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px}
+.steps>li::before{counter-increment:s;content:counter(s);grid-row:1/span 3;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 20px "Barlow Condensed",sans-serif}
+.meta{font-size:14px;color:var(--mut)}
+.res{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.res button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.res button.ab[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.res button.okb[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.note{border-left:4px solid var(--fuel);padding:10px 14px;background:var(--pan);border-radius:0 10px 10px 0;margin:14px 0;max-width:80ch}
+.warn{border-left-color:var(--red)}
+dl.spec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;margin:0}
+dl.spec dt,dl.spec dd{padding:8px 0;border-bottom:1px solid var(--line);margin:0}
+dl.spec dd{text-align:right;font-weight:700;white-space:nowrap;padding-left:12px}
+a{color:var(--air)}
+footer{font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections">
+<a href="#moteur">Le moteur</a><a href="#verdict">Verdict</a><a href="#matrice">Symptômes × causes</a><a href="#tests">Plan de tests</a><a href="#cotes">Cotes atelier</a><a href="#sources">Sources</a>
+</nav>
+
+<header class="band"><div class="wrap">
+<h1>Kymco Agility City 50 (2016) : il manque d'essence quand il a le plus besoin d'être riche</h1>
+<p class="lead" style="margin-top:14px">Tes symptômes forment deux pannes distinctes. <b>Le moteur</b> s'appauvrit à froid et quand le réservoir baisse : c'est la piste <b>alimentation en essence + mélange de départ à froid</b>. <b>Le démarreur</b> décroche ou ne répond pas de temps en temps : c'est la piste <b>lanceur (bendix) + contacts électriques</b>. Clique sur chaque organe pour comprendre son rôle, puis suis le plan de tests : il commence par ce qui est gratuit et décisif.</p>
+</div></header>
+
+<section class="band" id="moteur" style="padding-top:8px"><div class="wrap hero">
+<div class="stage">
+<div class="ctrl">
+<div class="seg" role="group" aria-label="Température moteur"><button id="tCold" aria-pressed="true">Moteur froid</button><button id="tHot" aria-pressed="false">Moteur chaud</button></div>
+<label for="lvl">Réservoir <input id="lvl" type="range" min="5" max="100" value="45"> <span id="lvlv">45 %</span></label>
+<button id="play" aria-pressed="true">Pause</button>
+</div>
+<svg id="eng" viewBox="0 0 1000 640" role="img" aria-label="Schéma en coupe du moteur et de ses circuits : réservoir, robinet à dépression, filtre, carburateur, starter automatique, pipe d'admission, cylindre, allumage, échappement, démarreur, batterie">
+<defs>
+<clipPath id="tankc"><rect x="40" y="30" width="230" height="120" rx="18"/></clipPath>
+<pattern id="fins" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="5" fill="var(--metal2)"/></pattern>
+</defs>
+<!-- lignes / circuits -->
+<path d="M150 520 H210" stroke="var(--dark)" stroke-width="3" fill="none"/>
+<path d="M270 535 V612 H835 V562" stroke="var(--dark)" stroke-width="3" fill="none"/>
+<path d="M340 580 H240 V557" stroke="var(--dark)" stroke-width="2" fill="none"/>
+<path d="M500 488 C455 400 455 236 380 236" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 5" fill="none"/>
+<text class="lbl s" x="452" y="430">alim. starter auto</text>
+<path d="M670 140 C690 110 750 118 776 118" stroke="var(--dark)" stroke-width="3" fill="none"/>
+<path id="vac" d="M470 338 C470 240 260 196 192 196" stroke="var(--mut)" stroke-width="3" stroke-dasharray="3 6" fill="none"/>
+<text class="lbl s" x="300" y="205">dépression</text>
+<path d="M165 150 V175" stroke="var(--fuel)" stroke-width="7" fill="none"/>
+<path d="M165 215 V236" stroke="var(--fuel)" stroke-width="7" fill="none"/>
+<path id="hose" d="M165 276 C165 480 250 470 318 452" stroke="var(--fuel)" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path id="flow" d="M165 150 V276 C165 480 250 470 318 452" stroke="var(--bg)" stroke-width="2.5" fill="none" stroke-dasharray="4 14"/>
+<path id="airf" d="M200 355 H300" stroke="var(--air)" stroke-width="22" fill="none" opacity=".25"/>
+<path id="airflow" d="M60 355 H300" stroke="var(--air)" stroke-width="2.5" fill="none" stroke-dasharray="6 12"/>
+
+<g class="part" data-id="tank" tabindex="0" role="button" aria-label="Réservoir">
+<rect class="sk" x="40" y="30" width="230" height="120" rx="18" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<rect id="fuelLvl" clip-path="url(#tankc)" x="40" y="96" width="230" height="54" fill="var(--fuel)" opacity=".8"/>
+<path d="M235 30 V12 H320" stroke="var(--dark)" stroke-width="3" fill="none"/>
+<text class="lbl" x="58" y="62">Réservoir</text><text class="lbl s" x="262" y="10">mise à l'air</text></g>
+
+<g class="part" data-id="tap" tabindex="0" role="button" aria-label="Robinet à dépression">
+<rect class="sk" x="140" y="175" width="52" height="40" rx="8" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<circle id="memb" cx="166" cy="195" r="11" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<text class="lbl" x="20" y="200">Robinet</text></g>
+
+<g class="part" data-id="filter" tabindex="0" role="button" aria-label="Filtre à essence">
+<rect class="sk" x="150" y="236" width="30" height="40" rx="9" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<path d="M155 248 H175 M155 256 H175 M155 264 H175" stroke="var(--fuel)" stroke-width="2"/>
+<text class="lbl" x="44" y="262">Filtre</text></g>
+
+<g class="part" data-id="airbox" tabindex="0" role="button" aria-label="Boîte à air">
+<rect class="sk" x="30" y="300" width="170" height="110" rx="14" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<rect x="60" y="322" width="16" height="66" fill="url(#fins)"/><rect x="84" y="322" width="16" height="66" fill="url(#fins)"/>
+<text class="lbl" x="44" y="430">Filtre à air</text></g>
+
+<g class="part" data-id="carb" tabindex="0" role="button" aria-label="Carburateur">
+<rect class="sk" x="300" y="305" width="120" height="100" rx="10" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<path d="M300 338 H340 Q360 350 380 338 H420 V372 H380 Q360 360 340 372 H300 Z" fill="var(--bg)" stroke="var(--dark)"/>
+<text class="lbl" x="312" y="300">Carburateur</text></g>
+
+<g class="part" data-id="bowl" tabindex="0" role="button" aria-label="Cuve et gicleurs">
+<rect class="sk" x="314" y="405" width="92" height="56" rx="10" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<rect id="bowlFuel" x="316" y="430" width="88" height="29" rx="8" fill="var(--fuel)" opacity=".75"/>
+<rect x="350" y="398" width="9" height="40" fill="var(--dark)"/><rect x="372" y="398" width="5" height="40" fill="var(--red)"/>
+<text class="lbl" x="420" y="470">Cuve · gicleurs</text></g>
+
+<g class="part" data-id="choke" tabindex="0" role="button" aria-label="Starter automatique">
+<rect class="sk" x="338" y="228" width="44" height="58" rx="8" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<rect id="needle" x="355" y="262" width="10" height="40" fill="var(--red)"/>
+<text class="lbl" x="230" y="250">Starter auto</text></g>
+
+<g class="part" data-id="pipe" tabindex="0" role="button" aria-label="Pipe d'admission">
+<path class="sk" d="M420 354 H498 Q548 354 566 286" stroke="var(--dark)" stroke-width="36" fill="none"/>
+<path d="M420 354 H498 Q548 354 566 286" stroke="var(--metal)" stroke-width="28" fill="none"/>
+<text class="lbl" x="432" y="400">Pipe d'admission</text></g>
+
+<g class="part" data-id="cyl" tabindex="0" role="button" aria-label="Cylindre et piston">
+<rect class="sk" x="572" y="262" width="196" height="172" rx="6" fill="url(#fins)" stroke="var(--dark)" stroke-width="2"/>
+<rect x="592" y="262" width="156" height="172" fill="var(--bg)" stroke="var(--dark)"/>
+<rect id="comb" x="593" y="263" width="154" height="20" fill="var(--fuel)" opacity="0"/>
+<line id="rod" x1="670" y1="330" x2="670" y2="500" stroke="var(--dark)" stroke-width="10" stroke-linecap="round"/>
+<g id="piston"><rect x="594" y="290" width="152" height="58" rx="4" fill="var(--metal)" stroke="var(--dark)" stroke-width="2"/><path d="M594 302 H746 M594 310 H746" stroke="var(--dark)"/></g>
+</g>
+
+<g class="part" data-id="crank" tabindex="0" role="button" aria-label="Vilebrequin et carter">
+<circle class="sk" cx="670" cy="500" r="62" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<circle cx="670" cy="500" r="62" fill="none" stroke="var(--metal)" stroke-width="6" stroke-dasharray="3 4"/>
+<circle cx="670" cy="500" r="12" fill="var(--dark)"/><circle id="pin" cx="670" cy="458" r="9" fill="var(--red)"/>
+<text class="lbl" x="606" y="590">Vilebrequin · huile</text></g>
+
+<g class="part" data-id="head" tabindex="0" role="button" aria-label="Culasse et soupapes">
+<rect class="sk" x="562" y="190" width="216" height="74" rx="8" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<g id="vIn"><line x1="625" y1="196" x2="625" y2="256" stroke="var(--dark)" stroke-width="5"/><path d="M609 262 H641 L630 254 H620 Z" fill="var(--air)" stroke="var(--dark)"/></g>
+<g id="vEx"><line x1="715" y1="196" x2="715" y2="256" stroke="var(--dark)" stroke-width="5"/><path d="M699 262 H731 L720 254 H710 Z" fill="var(--metal)" stroke="var(--dark)"/></g>
+<text class="lbl" x="688" y="180">Culasse · soupapes</text></g>
+
+<g class="part" data-id="plug" tabindex="0" role="button" aria-label="Bougie">
+<rect class="sk" x="662" y="136" width="16" height="50" rx="3" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<circle id="spark" cx="670" cy="266" r="9" fill="#fff36a" opacity="0"/></g>
+
+<g class="part" data-id="ign" tabindex="0" role="button" aria-label="Bobine et CDI">
+<rect class="sk" x="776" y="96" width="116" height="44" rx="8" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<text class="lbl" x="788" y="124">Bobine · CDI</text></g>
+
+<g class="part" data-id="exh" tabindex="0" role="button" aria-label="Échappement">
+<path class="sk" d="M778 236 H880 V420" stroke="var(--dark)" stroke-width="22" fill="none"/>
+<path d="M778 236 H880 V420" stroke="var(--metal)" stroke-width="14" fill="none"/>
+<rect class="sk" x="840" y="420" width="130" height="62" rx="26" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<text class="lbl" x="850" y="508">Échappement</text></g>
+
+<g class="part" data-id="fly" tabindex="0" role="button" aria-label="Alternateur et volant magnétique">
+<circle class="sk" cx="530" cy="520" r="44" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<circle cx="530" cy="520" r="20" fill="var(--pan)" stroke="var(--dark)"/>
+<text class="lbl" x="456" y="586">Alternateur</text></g>
+
+<g class="part" data-id="starter" tabindex="0" role="button" aria-label="Démarreur et lanceur">
+<rect class="sk" x="790" y="512" width="104" height="48" rx="20" fill="var(--metal2)" stroke="var(--dark)" stroke-width="2"/>
+<circle id="bendix" cx="756" cy="536" r="17" fill="var(--bg)" stroke="var(--red)" stroke-width="4" stroke-dasharray="4 3"/>
+<text class="lbl" x="790" y="590">Démarreur · bendix</text></g>
+
+<g class="part" data-id="elec" tabindex="0" role="button" aria-label="Batterie, relais, contacteurs">
+<rect class="sk" x="40" y="496" width="110" height="72" rx="8" fill="var(--pan)" stroke="var(--dark)" stroke-width="2"/>
+<rect x="60" y="486" width="14" height="10" fill="var(--dark)"/><rect x="114" y="486" width="14" height="10" fill="var(--red)"/>
+<rect class="sk" x="210" y="512" width="60" height="44" rx="6" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<rect class="sk" x="340" y="566" width="80" height="30" rx="15" fill="var(--bg)" stroke="var(--dark)" stroke-width="2"/>
+<text class="lbl" x="44" y="596">Batterie</text><text class="lbl" x="208" y="504">Relais</text><text class="lbl" x="342" y="556">Frein + bouton</text></g>
+</svg>
+<div class="verdict" id="sit"><span class="dot" id="sitDot"></span><span id="sitTxt"></span></div>
+</div>
+
+<aside class="panel" id="panel" aria-live="polite">
+<p class="mut small" style="margin-bottom:6px">Organe sélectionné</p>
+<h3 id="pName"></h3>
+<div id="pTags"></div>
+<p id="pRole"></p>
+<h3 style="font-size:18px">Lien avec tes symptômes</h3>
+<p id="pLink"></p>
+<h3 style="font-size:18px">À contrôler</h3>
+<ul class="t" id="pTests"></ul>
+<div class="chips" id="chips" aria-label="Choisir un organe"></div>
+</aside>
+</div></section>
+
+<section class="band alt" id="verdict"><div class="wrap">
+<h2>Verdict provisoire, mis à jour par tes tests</h2>
+<p>Les scores partent de la façon dont chaque cause explique tes symptômes. Quand tu notes un résultat dans le plan de tests, le classement change. Tes réponses restent dans ce navigateur.</p>
+<div class="grid2" style="margin-top:18px">
+<div><h3>Panne 1 : le moteur cale et s'étouffe</h3><div class="rank" id="rankA"></div></div>
+<div><h3>Panne 2 : le démarreur</h3><div class="rank" id="rankB"></div>
+<div class="note" style="margin-top:22px"><b>Pourquoi je mets l'alimentation en essence en tête.</b> Un circuit de départ à froid défaillant explique les calages à froid, mais pas le lien avec le niveau du réservoir. Un robinet à dépression fatigué, un filtre encrassé ou une mise à l'air bouchée expliquent les deux. Ils expliquent aussi pourquoi le démarreur tourne sans que le moteur prenne après un calage : la cuve s'est vidée et le moteur repart à mesure qu'elle se remplit. Les deux causes peuvent s'additionner : le moteur est trop pauvre à froid, et chaque baisse du débit d'essence le fait caler.</div>
+</div></div>
+</div></section>
+
+<section class="band" id="matrice"><div class="wrap">
+<h2>Ce que chaque cause explique</h2>
+<p>● explique bien · ◐ explique en partie. Une bonne hypothèse explique le plus de symptômes à la fois. Une cause qui n'explique qu'un symptôme peut quand même être une deuxième panne réelle.</p>
+<div class="scroll"><table id="mx"></table></div>
+</div></section>
+
+<section class="band alt" id="tests"><div class="wrap">
+<h2>Plan de tests, du gratuit au démontage</h2>
+<div class="note warn"><b>Sécurité.</b> L'essence s'enflamme facilement. Travaille dehors, moteur froid, jamais près d'une flamme ni en fumant, avec un chiffon sous chaque raccord. Ne fais jamais tourner le moteur dans un local fermé. Pour aspirer la durite de dépression, utilise une seringue ou une pompe à vide, jamais la bouche. Si une étape te dépasse, montre cette page à un mécanicien : elle lui fera gagner du temps.</div>
+<div class="note"><b>Étape zéro : 2 temps ou 4 temps ?</b> L'Agility City 50 a existé en 2T et en 4T. Avec un <b>4 temps</b>, tu vidanges l'huile du moteur : il y a une jauge ou un bouchon d'huile sur le carter, côté droit, en bas. Avec un <b>2 temps</b>, tu remplis un petit réservoir d'huile séparé, et le moteur la consomme. Comme tu parles de vidange, ce site suppose un 4T. Avec un 2T, les tests sur les soupapes ne s'appliquent pas, mais tout le reste tient.</div>
+<ol class="steps" id="steps"></ol>
+<p style="margin-top:16px"><button id="reset">Effacer mes résultats</button></p>
+</div></section>
+
+<section class="band" id="cotes"><div class="wrap grid2">
+<div><h2>Cotes d'atelier relevées</h2>
+<p class="mut small">D'après des copies en ligne du manuel d'atelier Kymco Agility 50 4T (texte partiellement abîmé). Vérifie-les dans le manuel de ton numéro de cadre avant de régler.</p>
+<dl class="spec">
+<dt>Régime de ralenti</dt><dd>1900 ± 100 tr/min</dd>
+<dt>Vis de richesse, ouverture standard</dt><dd>2 tours ½</dd>
+<dt>Réglage de la vis de richesse</dt><dd>moteur chaud, starter fermé</dd>
+<dt>Gicleur de ralenti</dt><dd>#35</dd>
+<dt>Gicleur principal</dt><dd>#80 bridé · #82</dd>
+<dt>Niveau de cuve</dt><dd>17 mm</dd>
+<dt>Jeu aux soupapes (adm. / éch.)</dt><dd>0,04 / 0,04 mm à froid</dd>
+</dl></div>
+<div><h2>Ce qui a déjà été fait</h2>
+<table class="stack"><thead><tr><th>Pièce</th><th>Ce que ça élimine</th><th>Ce qui reste possible</th></tr></thead><tbody>
+<tr><td>Batterie neuve</td><td>Démarreur trop lent par manque de courant</td><td>Mauvais contact à une cosse, à la masse, au relais</td></tr>
+<tr><td>Démarreur remplacé</td><td>Charbons et induit du moteur électrique</td><td>Le lanceur (bendix) et la roue libre, qui ne sont pas toujours fournis avec</td></tr>
+<tr><td>Bougie neuve</td><td>Électrode usée</td><td>Antiparasite, fil haute tension, bobine</td></tr>
+<tr><td>Vidange</td><td>Huile usée</td><td>Jeu aux soupapes, qui ne se règle pas à la vidange</td></tr>
+<tr><td>Carbu nettoyé</td><td>Saleté grossière</td><td>Gicleur de ralenti #35 encore partiellement obstrué, membrane, niveau de cuve, starter auto</td></tr>
+</tbody></table></div>
+</div></section>
+
+<footer class="band alt" id="sources"><div class="wrap">
+<h2>Sources</h2>
+<ul class="t">
+<li>Manuel d'atelier Kymco Agility 50 / Agility 50 4T R10-R12, cotes carbu et soupapes : <a href="https://manualmachine.com/kymco/agility504tr12/22663395-service-manual">manualmachine.com</a>, <a href="https://www.bike-parts-kymco.uk/catalog/Workshop-Manual/agility-50-Workshop-Manual/page39">bike-parts-kymco.uk</a></li>
+<li>Dépannage Agility City 50, démarrage difficile, starter auto (« auto bystarter »), embrayage de démarreur : <a href="https://www.pieces-kymco.com/catalogue/Manuel-Atelier/agility-city-50-Manuel-Atelier/page99">pieces-kymco.com</a>, <a href="https://www.pieces-kymco.com/catalogue/Manuel-Atelier/agility-50-Manuel-Atelier/page156">résistance du starter auto</a></li>
+<li>Diagnostic d'arrivée d'essence, mise à l'air, robinet à dépression : <a href="https://www.50factory.com/content/1775-panne-essence-50cc-test-mise-a-l-air">50factory, test de mise à l'air</a>, <a href="https://www.50factory.com/content/1779-panne-essence-50cc-robinet-sans-depression">50factory, robinet</a></li>
+<li>Prises d'air sur la pipe d'admission, test au nettoyant : <a href="https://forum-auto.matmut.fr/forum/PIAGGIO/X9/4000-TOURS/4372965/657">forum Matmut</a>, <a href="https://forum-auto.matmut.fr/forum/KYMCO/AGILITY/PRISE-D-AIR/5562862/363">forum Matmut, Kymco Agility</a></li>
+<li>Bendix usé, démarreur qui tourne dans le vide : <a href="https://itistheride.boards.net/thread/6882/starter-clutch-teeth-broken-50cc">itistheride</a>, <a href="https://freshparts.nl/en/products/bendix-dmp-sym-fiddle-kymco-gy6">freshparts</a></li>
+<li>Modèle 2T ou 4T : <a href="https://cyclechaos.com/wiki/Kymco_Agility_City_50_4T">cyclechaos</a>, <a href="https://www.largus.fr/fiche-technique/Kymco/Agility/I/2013/Moto/Agility+50+City+16-972927.html">L'argus</a></li>
+</ul>
+<p class="mut">Ce diagnostic part de tes descriptions et de sources publiques. Il ne remplace pas un contrôle sur le scooter. Le kilométrage est estimé à environ 12 000 km.</p>
+</div></footer>
+
+<script>
+{
+const S=[
+['s1','Démarreur tourne puis décroche'],['s2','Bouton sans effet, puis ça débloque'],['s3','Régime monte puis chute, cale à froid'],
+['s4','Ralenti instable à chaud, puis se stabilise'],['s5','Après calage : tourne sans prendre'],['s6','Pire sous 60 % de réservoir'],
+['s7','Pire quand il fait froid'],['s8','20–30 km/h max à froid'],['s9','Cale au feu les 5–10 premières min'],['s10','Petite fuite d\'huile']];
+const H=[
+{id:'fuel',g:'A',n:'Alimentation en essence restreinte (robinet à dépression, filtre, mise à l\'air, durite)',p:8,x:{s3:2,s5:2,s6:2,s7:1,s8:2,s9:2}},
+{id:'choke',g:'A',n:'Starter automatique faible ou qui se coupe trop tôt',p:7,x:{s3:2,s4:1,s5:1,s7:2,s8:2,s9:2}},
+{id:'pilot',g:'A',n:'Circuit de ralenti encrassé (gicleur #35, vis de richesse)',p:6,x:{s3:2,s4:2,s7:1,s8:1,s9:2}},
+{id:'leak',g:'A',n:'Prise d\'air (pipe d\'admission fissurée, joint, durite de dépression)',p:6,x:{s3:2,s4:2,s6:1,s7:1,s9:2}},
+{id:'level',g:'A',n:'Niveau de cuve bas ou membrane du carbu abîmée',p:3,x:{s6:1,s8:2,s3:1}},
+{id:'valve',g:'A',n:'Jeu aux soupapes trop serré, compression faible (4T)',p:3,x:{s5:1,s7:2,s3:1}},
+{id:'ign',g:'A',n:'Allumage faible (antiparasite, fil HT, bobine)',p:2,x:{s5:1,s7:1}},
+{id:'bendix',g:'B',n:'Lanceur (bendix) ou roue libre qui patine',p:8,x:{s1:2,s5:1}},
+{id:'contact',g:'B',n:'Mauvais contact : contacteur de frein, relais, cosses, masse',p:7,x:{s2:2}},
+{id:'gasket',g:'B',n:'Joint de couvre-culasse ou de carter (fuite d\'huile)',p:4,x:{s10:2}}];
+const T=[
+{id:'cap',t:'Le test du bouchon ouvert',c:'Gratuit · 2 min',d:'La prochaine fois qu\'il cale ou tourne sans prendre, ouvre le bouchon du réservoir. Si tu entends un « pschhh » d\'aspiration, ou s\'il repart nettement mieux bouchon ouvert, la mise à l\'air est bouchée. Fais aussi un essai de quelques minutes en roulant bouchon simplement posé (sans rouler loin).',a:'Repart mieux bouchon ouvert',o:'Aucune différence',ab:{fuel:6},ok:{fuel:-1}},
+{id:'drain',t:'Le test de la cuve, juste après un calage',c:'Gratuit · 5 min · décisif',d:'Juste après un épisode où le démarreur tourne sans que le moteur prenne, dévisse de 2 tours la vis de vidange de la cuve, en bas du carbu, au-dessus d\'un petit pot transparent. Une cuve pleine coule franchement. Si presque rien ne sort, le moteur manquait d\'essence. Si ça coule bien, cherche du côté du mélange ou de l\'allumage.',a:'Peu ou pas d\'essence',o:'La cuve est pleine',ab:{fuel:6,level:1,choke:-1},ok:{fuel:-4,choke:2,pilot:2,ign:2,valve:1}},
+{id:'flow',t:'Le débit du robinet à dépression',c:'Seringue de 50 ml · 10 min',d:'Débranche la durite d\'essence côté carbu et mets-la dans une bouteille. Aspire la durite fine de dépression avec une seringue. L\'essence doit couler en filet continu, pas au goutte-à-goutte, et le robinet doit garder le vide quelques secondes (membrane étanche). Recommence avec le réservoir à 30 % puis plein. Ensuite, ouvre le filtre à essence à contre-jour : il ne doit pas être brun ou colmaté.',a:'Goutte-à-goutte ou ne tient pas le vide',o:'Filet franc, même à 30 %',ab:{fuel:6,leak:1},ok:{fuel:-4}},
+{id:'hand',t:'Le test du starter à la main',c:'Gratuit · 1 min',d:'À froid, quand le régime commence à chuter, bouche aux deux tiers l\'entrée de la boîte à air avec la main, ou pince légèrement la durite d\'air. Cela enrichit le mélange. Si le régime remonte et que le moteur ne cale plus, il manque d\'essence ou a trop d\'air au ralenti à froid.',a:'Le régime remonte',o:'Aucun effet ou pire',ab:{choke:3,pilot:2,leak:2,fuel:1},ok:{choke:-2,pilot:-2,leak:-2,ign:2,valve:1}},
+{id:'chk',t:'Le starter automatique',c:'Multimètre · 15 min',d:'Le starter auto est un piston chauffé électriquement. À froid, son pointeau est rentré : il enrichit. Une fois chauffé, il sort et ferme le circuit. Moteur tournant, mesure environ 12 V sur sa prise. Mesure sa résistance (moteur froid, débranché) et compare à la valeur de ton manuel. Démonte-le moteur froid : mesure de combien le pointeau dépasse, branche-le 5 min sur la batterie, il doit sortir de quelques millimètres. S\'il est déjà sorti à froid, s\'il ne bouge pas, ou s\'il n\'est pas alimenté, il est en cause.',a:'Pas d\'alimentation, pointeau bloqué ou déjà sorti',o:'Fonctionne normalement',ab:{choke:7},ok:{choke:-4}},
+{id:'spray',t:'La recherche de prise d\'air',c:'Bombe de nettoyant contact · 5 min',d:'Moteur au ralenti, vaporise de petites quantités sur la pipe d\'admission (entre le carbu et le cylindre), ses colliers et la durite de dépression. Si le régime change, même brièvement, l\'air entre à cet endroit. Après 10 ans, le caoutchouc durcit et se fend souvent côté cylindre : plie-la à froid pour voir les craquelures. Pas de flamme ni de pot chaud à proximité.',a:'Le régime varie',o:'Aucune variation',ab:{leak:7},ok:{leak:-4}},
+{id:'plug',t:'La couleur de la bougie',c:'Clé à bougie · 5 min',d:'Après 10 minutes de route, coupe le moteur et sors la bougie. Une couleur blanche ou grise très claire indique un mélange pauvre : air, ralenti, starter, essence. Une couleur noire et sèche indique un mélange trop riche : starter qui ne se coupe pas, filtre à air bouché. Une couleur brun clair est normale. Photographie-la.',a:'Blanc ou gris clair',o:'Brun clair normal',ab:{pilot:2,leak:2,fuel:2,choke:1},ok:{ign:1}},
+{id:'carb',t:'Un nettoyage complet du carbu',c:'Kit de joints · 1 h',d:'Démonte le gicleur de ralenti #35 et regarde à travers à contre-jour : tu dois voir un point de lumière net. Souffle tous les conduits à l\'air comprimé, idéalement après un bain à ultrasons. Vérifie le niveau de cuve (17 mm), l\'état de la membrane du boisseau (aucun trou) et ouvre la vis de richesse de 2 tours ½ avant le réglage à chaud.',a:'Gicleur bouché ou membrane percée',o:'Tout est propre',ab:{pilot:6,level:4},ok:{pilot:-3,level:-2}},
+{id:'valves',t:'Le jeu aux soupapes (4T)',c:'Jeu de cales · 45 min · moteur froid',d:'Avec environ 12 000 km, le jeu aux soupapes doit être contrôlé. Un jeu trop serré empêche la soupape de bien fermer : la compression baisse, ce qui gêne le démarrage et le ralenti, surtout à froid. Le contrôle se fait au point mort haut en fin de compression, moteur sous 35 °C. Un compressiomètre complète bien le test.',a:'Jeu hors cote ou compression faible',o:'Dans la cote',ab:{valve:7},ok:{valve:-3}},
+{id:'start',t:'Écouter le démarreur',c:'Gratuit',d:'Quand il décroche, écoute bien. Un sifflement aigu et rapide, sans entraîner le moteur, veut dire que le lanceur patine ou que les dents sont usées. Un claquement suivi d\'un arrêt peut venir d\'un retour d\'allumage ou d\'une compression trop dure. Comme le démarreur a été changé, demande si le lanceur (bendix) l\'a été aussi. Sinon, démonte le carter de variateur gauche et regarde ses dents et celles de la couronne.',a:'Sifflement aigu, dents abîmées',o:'Dents et lanceur en bon état',ab:{bendix:6},ok:{bendix:-3}},
+{id:'cont',t:'Contacts du circuit de démarrage',c:'Multimètre · 20 min',d:'Le démarreur ne fonctionne que si un levier de frein est serré. Quand rien ne se passe, serre fort l\'autre levier : si ça démarre, le contacteur de frein est en cause. Écoute le relais : un clic sans démarreur indique un relais aux contacts usés ou une cosse oxydée. Nettoie et resserre les deux cosses de la batterie, la masse sur le cadre et le gros câble au démarreur.',a:'Contacteur, relais ou cosse fautif',o:'Tout est propre et franc',ab:{contact:6},ok:{contact:-3}}];
+const P={
+tank:{n:'Réservoir',r:'Il stocke l\'essence. L\'essence descend par gravité jusqu\'au robinet. Plus il est plein, plus elle pousse fort.',l:'Tu remarques que c\'est pire sous 60 %. Avec moins d\'essence, la poussée baisse. Un circuit en bon état ne fait pourtant aucune différence jusqu\'à la réserve. Si ça en fait une, quelque chose freine l\'écoulement en aval. Autre piste : la mise à l\'air. Si elle est bouchée, une dépression se crée dans le réservoir à mesure qu\'il se vide.',t:['cap','flow'],h:['fuel']},
+tap:{n:'Robinet à dépression',r:'Une membrane s\'ouvre grâce à l\'aspiration du moteur, transmise par une fine durite. Elle laisse passer l\'essence seulement moteur tournant. Au démarreur, l\'aspiration est faible.',l:'Avec l\'âge, la membrane durcit et ouvre moins. Le débit devient alors juste suffisant quand le réservoir est plein, et insuffisant à moitié vide. C\'est aussi pour ça qu\'au démarreur, après un calage, la cuve se remplit lentement : il tourne sans prendre, puis repart petit à petit.',t:['flow','drain'],h:['fuel']},
+filter:{n:'Filtre à essence',r:'Il retient les particules avant le carbu.',l:'Un filtre à moitié colmaté produit le même effet qu\'un robinet fatigué : le débit devient limite. Une pièce à quelques euros, à changer d\'office.',t:['flow'],h:['fuel']},
+airbox:{n:'Boîte à air',r:'Elle filtre l\'air aspiré. Le carbu dose l\'essence en fonction de cet air.',l:'Un filtre bouché enrichit le mélange, ce qui donnerait plutôt l\'inverse de tes symptômes. On l\'utilise donc pour un test : la boucher un peu à froid montre si le moteur manque d\'essence.',t:['hand'],h:['pilot','choke']},
+carb:{n:'Carburateur',r:'Il pulvérise l\'essence dans l\'air au bon dosage. Au ralenti, tout passe par un minuscule circuit (gicleur #35). En roulant, c\'est un boisseau à membrane qui s\'ouvre.',l:'Ton moteur est trop pauvre à froid : il cale quand le régime baisse et plafonne à 20 km/h. C\'est typique d\'un circuit de ralenti partiellement bouché. Un nettoyage simple ne débouche pas toujours un trou si fin.',t:['carb','plug'],h:['pilot','level']},
+bowl:{n:'Cuve et gicleurs',r:'C\'est une petite réserve d\'essence sous le carbu, maintenue à niveau par un flotteur et un pointeau. Les gicleurs y puisent.',l:'Si l\'essence arrive moins vite qu\'elle n\'est consommée, la cuve se vide et le moteur s\'étouffe. Le test de la cuve juste après un calage tranche entre « manque d\'essence » et « mauvais mélange ».',t:['drain','carb'],h:['fuel','level']},
+choke:{n:'Starter automatique',r:'C\'est un enrichisseur électrique. À froid, il ouvre un circuit d\'essence en plus. Moteur tournant, l\'alternateur le chauffe : en 3 à 5 minutes, il se ferme progressivement.',l:'C\'est exactement ce que tu décris : « il monte en régime, puis boum, le régime chute ». Ce moment correspond à la fermeture du starter. Si le moteur n\'est pas encore chaud, il manque d\'essence et cale. Un starter qui se ferme trop vite, ou un circuit de base déjà trop pauvre, produit cette chute. Ça se teste au multimètre.',t:['chk','hand'],h:['choke']},
+pipe:{n:'Pipe d\'admission',r:'Ce caoutchouc relie le carbu à la culasse. Il doit être parfaitement étanche, parce que l\'air qui passe à côté du carbu n\'est pas dosé.',l:'Ton scooter a 10 ans : à cet âge, la pipe se fend souvent. Une prise d\'air appauvrit surtout le ralenti, d\'où le calage au feu rouge. Elle peut aussi réduire l\'aspiration qui ouvre le robinet à dépression. Le test au nettoyant contact prend 5 minutes.',t:['spray'],h:['leak']},
+cyl:{n:'Cylindre et piston',r:'Le piston comprime le mélange, l\'étincelle l\'enflamme, et l\'explosion repousse le piston. L\'animation montre les 4 temps : admission, compression, explosion, échappement.',l:'Une compression faible rend le démarrage à froid difficile. Comme ton moteur tourne bien une fois chaud, ce n\'est pas la piste principale. Elle reste à vérifier avec le jeu aux soupapes.',t:['valves'],h:['valve']},
+head:{n:'Culasse et soupapes',r:'Deux soupapes, l\'une pour l\'admission, l\'autre pour l\'échappement. Elles s\'ouvrent au bon moment. Elles ont besoin d\'un jeu minuscule (environ 0,04 mm) pour se fermer complètement.',l:'Avec l\'usure, ce jeu se réduit sur les 4T. La soupape finit par ne plus se fermer complètement : la compression baisse. Les démarrages deviennent difficiles et le ralenti instable. C\'est un entretien prévu, qu\'on oublie souvent.',t:['valves'],h:['valve']},
+plug:{n:'Bougie',r:'Elle produit l\'étincelle qui enflamme le mélange.',l:'Elle a été changée. Sa couleur après un trajet est le meilleur indice gratuit : blanche, le mélange est pauvre, noire, il est riche.',t:['plug'],h:['ign']},
+ign:{n:'Bobine et CDI',r:'Ils transforment un petit courant en une étincelle de plusieurs milliers de volts, au bon moment.',l:'Un antiparasite fissuré ou humide peut perturber le démarrage à froid. Ça n\'expliquerait pas le lien avec le niveau d\'essence : c\'est une piste secondaire.',t:['plug'],h:['ign']},
+exh:{n:'Échappement',r:'Il évacue les gaz brûlés.',l:'Un pot bouché ferait perdre de la puissance même à chaud. Ce n\'est pas ton cas.',t:[],h:[]},
+crank:{n:'Vilebrequin, carter et huile',r:'Il transforme le va-et-vient du piston en rotation. L\'huile moteur lubrifie l\'ensemble.',l:'Une petite fuite d\'huile n\'est pas liée aux calages. Vérifie quand même le niveau à chaque plein et repère d\'où elle vient : couvre-culasse, joint de carter ou bouchon de vidange.',t:[],h:['gasket']},
+fly:{n:'Alternateur (volant magnétique)',r:'Il produit le courant moteur tournant : recharge de la batterie, allumage, chauffage du starter auto.',l:'Si le starter auto n\'est pas alimenté, il reste ouvert : le moteur serait trop riche et noircirait la bougie. S\'il est mal alimenté, il réagit de façon erratique.',t:['chk'],h:['choke']},
+starter:{n:'Démarreur et lanceur (bendix)',r:'Le moteur électrique lance un pignon (le bendix) qui s\'engrène sur une couronne du moteur, puis se dégage. Une roue libre l\'empêche d\'être entraîné une fois le moteur parti.',l:'« Ça fait un bruit et ça s\'arrête alors que j\'appuie toujours » : le lanceur s\'est désengagé. C\'est le signe d\'un bendix ou de dents usés. Le démarreur a été changé, mais le lanceur est parfois une pièce séparée.',t:['start'],h:['bendix']},
+elec:{n:'Batterie, relais et contacteurs',r:'Le bouton de démarrage commande un relais seulement si un levier de frein est serré. Le relais envoie ensuite le fort courant au démarreur.',l:'« J\'appuie, rien, j\'insiste, ça débloque » : c\'est un mauvais contact qui finit par passer. La batterie est neuve, regarde donc le contacteur de frein, le relais et les cosses.',t:['cont'],h:['contact']}};
+let R={};try{R=JSON.parse(localStorage.getItem('kdiag')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('kdiag',JSON.stringify(R))}catch(e){}};
+const score=h=>{let s=h.p;for(const t of T){const v=R[t.id];if(v==='a'&&t.ab[h.id])s+=t.ab[h.id];if(v==='o'&&t.ok[h.id])s+=t.ok[h.id]}return Math.max(0,s)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function rank(){for(const g of['A','B']){const L=H.filter(h=>h.g===g).map(h=>({h,s:score(h)})).sort((a,b)=>b.s-a.s);const m=Math.max(14,...L.map(x=>x.s));
+document.getElementById('rank'+g).innerHTML=L.map((x,i)=>`<div class="row${i>1?' lo':''}"><b>${esc(x.h.n)}</b><span class="n">${x.s}</span><div class="bar"><i style="width:${Math.round(x.s/m*100)}%"></i></div></div>`).join('')}}
+document.getElementById('mx').innerHTML='<thead><tr><th>Cause</th>'+S.map(s=>`<th>${esc(s[1])}</th>`).join('')+'</tr></thead><tbody>'+H.map(h=>`<tr><td><b>${esc(h.n)}</b></td>`+S.map(s=>`<td class="c">${h.x[s[0]]===2?'●':h.x[s[0]]===1?'◐':''}</td>`).join('')+'</tr>').join('')+'</tbody>';
+const st=document.getElementById('steps');
+function steps(){st.innerHTML=T.map(t=>`<li id="t-${t.id}"><h3>${esc(t.t)}</h3><div class="meta">${esc(t.c)}</div><div><p style="margin:6px 0 0">${esc(t.d)}</p><div class="res" role="group" aria-label="Résultat"><button class="ab" data-t="${t.id}" data-v="a" aria-pressed="${R[t.id]==='a'}">${esc(t.a)}</button><button class="okb" data-t="${t.id}" data-v="o" aria-pressed="${R[t.id]==='o'}">${esc(t.o)}</button></div></div></li>`).join('')}
+st.addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const k=b.dataset.t;R[k]=R[k]===b.dataset.v?undefined:b.dataset.v;if(!R[k])delete R[k];save();steps();rank()});
+document.getElementById('reset').addEventListener('click',()=>{R={};save();steps();rank()});
+const byId=Object.fromEntries(T.map(t=>[t.id,t]));
+const svg=document.getElementById('eng');
+function pick(id){const p=P[id];if(!p)return;svg.querySelectorAll('.part').forEach(g=>g.classList.toggle('on',g.dataset.id===id));
+document.getElementById('pName').textContent=p.n;document.getElementById('pRole').textContent=p.r;document.getElementById('pLink').textContent=p.l;
+document.getElementById('pTags').innerHTML=p.h.map(k=>{const h=H.find(x=>x.id===k);return `<span class="tag${score(h)>=7?' hi':''}">${esc(h.n.split(' (')[0])}</span>`}).join('');
+document.getElementById('pTests').innerHTML=p.t.length?p.t.map(k=>`<li><a href="#t-${k}">${esc(byId[k].t)}</a> <span class="mut small">${esc(byId[k].c)}</span></li>`).join(''):'<li>Rien de prioritaire ici pour tes symptômes.</li>';
+document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.id===id))}
+document.getElementById('chips').innerHTML=Object.entries(P).map(([k,p])=>`<button data-id="${k}">${esc(p.n.split(' (')[0].split(' et ')[0].split(',')[0])}</button>`).join('');
+document.getElementById('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(b.dataset.id)});
+svg.addEventListener('click',e=>{const g=e.target.closest('.part');if(g)pick(g.dataset.id)});
+svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('part')){e.preventDefault();pick(e.target.dataset.id)}});
+/* état froid/chaud + niveau */
+let cold=true,lvl=45;const tC=document.getElementById('tCold'),tH=document.getElementById('tHot'),lv=document.getElementById('lvl');
+function sit(){tC.setAttribute('aria-pressed',cold);tH.setAttribute('aria-pressed',!cold);document.getElementById('lvlv').textContent=lvl+' %';
+const fl=document.getElementById('fuelLvl');const h=120*lvl/100;fl.setAttribute('y',150-h);fl.setAttribute('height',h);
+document.getElementById('needle').setAttribute('y',cold?250:262);
+document.getElementById('bowlFuel').setAttribute('y',lvl<60&&cold?446:430);document.getElementById('bowlFuel').setAttribute('height',lvl<60&&cold?13:29);
+let c='',t='';if(cold&&lvl<60){c='r';t='Froid et réservoir sous 60 % : la zone où ton scooter cale. Le moteur réclame le plus d\'essence pendant que le circuit en fournit le moins, et la cuve se vide.'}
+else if(cold){c='w';t='Froid, réservoir plein : le starter auto enrichit (pointeau rouge rentré). Ça tient, mais au moment où il se ferme, le régime chute.'}
+else if(lvl<60){c='w';t='Chaud, réservoir bas : le moteur demande moins au ralenti. Le ralenti hésite puis se stabilise, comme tu le constates.'}
+else{c='';t='Chaud, réservoir plein : la situation où ton scooter marche le mieux. Le starter est fermé et l\'arrivée d\'essence suffit.'}
+document.getElementById('sitDot').className='dot '+c;document.getElementById('sitTxt').textContent=t}
+tC.addEventListener('click',()=>{cold=true;sit()});tH.addEventListener('click',()=>{cold=false;sit()});lv.addEventListener('input',()=>{lvl=+lv.value;sit()});
+/* animation du cycle 4 temps */
+const pis=document.getElementById('piston'),rod=document.getElementById('rod'),pin=document.getElementById('pin'),vI=document.getElementById('vIn'),vE=document.getElementById('vEx'),spk=document.getElementById('spark'),comb=document.getElementById('comb'),flow=document.getElementById('flow'),airf=document.getElementById('airflow');
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=!red,a=0,last=0,off=0;const pb=document.getElementById('play');
+function frame(ts){const dt=last?Math.min(50,ts-last):16;last=ts;if(run){a=(a+dt*(cold?0.0042:0.0052))%(4*Math.PI);off-=dt*(0.012+lvl/100*0.03)}
+const th=a%(2*Math.PI),r=42,cx=670+r*Math.sin(th),cy=500-r*Math.cos(th),py=cy-160+12;
+pis.setAttribute('transform',`translate(0 ${py-290})`);rod.setAttribute('x1',670);rod.setAttribute('y1',py+30);rod.setAttribute('x2',cx);rod.setAttribute('y2',cy);pin.setAttribute('cx',cx);pin.setAttribute('cy',cy);
+const ph=a/Math.PI;vI.setAttribute('transform',`translate(0 ${ph<1?Math.sin(ph*Math.PI)*12:0})`);vE.setAttribute('transform',`translate(0 ${ph>=3?Math.sin((ph-3)*Math.PI)*12:0})`);
+const sp=ph>=2&&ph<2.18;spk.setAttribute('opacity',sp?1:0);comb.setAttribute('opacity',ph>=2&&ph<2.6?(2.6-ph)*1.2:0);
+flow.setAttribute('stroke-dashoffset',off);airf.setAttribute('stroke-dashoffset',off*1.6);requestAnimationFrame(frame)}
+pb.textContent=run?'Pause':'Animer';pb.setAttribute('aria-pressed',run);pb.addEventListener('click',()=>{run=!run;pb.textContent=run?'Pause':'Animer';pb.setAttribute('aria-pressed',run)});
+steps();rank();sit();pick('choke');requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

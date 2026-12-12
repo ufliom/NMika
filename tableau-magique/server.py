@@ -37,7 +37,12 @@ KINDS = [
     "timeline",    # frise : items au format « date | événement »
     "warning",     # piège / erreur fréquente
     "quote",       # citation : text = citation, title = auteur
+    "diagram",     # schéma : items = étapes « Étape | précision », reliées par des flèches
 ]
+LAYOUTS = ["", "grille", "focus", "schema", "titre", "comparaison"]
+MODES = ["", "jour", "nuit"]
+BACKGROUNDS = ["", "points", "grille", "lignes", "uni", "aurore"]
+COMMANDS = ["", "suivante", "precedente", "effacer"]
 THEMES = ["ocean", "foret", "braise", "aurore", "encre", "solaire"]
 
 RESPONSE_SCHEMA = {
@@ -48,6 +53,10 @@ RESPONSE_SCHEMA = {
         "new_page": {"type": "boolean"},
         "page_title": {"type": "string"},
         "page_subtitle": {"type": "string"},
+        "layout": {"type": "string", "enum": LAYOUTS},
+        "mode": {"type": "string", "enum": MODES},
+        "background": {"type": "string", "enum": BACKGROUNDS},
+        "command": {"type": "string", "enum": COMMANDS},
         "operations": {
             "type": "array",
             "items": {
@@ -61,13 +70,15 @@ RESPONSE_SCHEMA = {
                     "items": {"type": "array", "items": {"type": "string"}},
                     "image_query": {"type": "string"},
                     "formula": {"type": "string"},
+                    "icon": {"type": "string"},
                 },
-                "required": ["op", "id", "kind", "title", "text", "items", "image_query", "formula"],
+                "required": ["op", "id", "kind", "title", "text", "items", "image_query", "formula", "icon"],
                 "additionalProperties": False,
             },
         },
     },
-    "required": ["subject", "theme", "new_page", "page_title", "page_subtitle", "operations"],
+    "required": ["subject", "theme", "new_page", "page_title", "page_subtitle", "layout", "mode",
+                 "background", "command", "operations"],
     "additionalProperties": False,
 }
 
@@ -99,6 +110,7 @@ def sanitize(data: dict) -> dict:
                 "items": [i for i in items if i][:6],
                 "image_query": _clean_str(op.get("image_query"), 90),
                 "formula": (op.get("formula") or "")[:300] if isinstance(op.get("formula"), str) else "",
+                "icon": _clean_str(op.get("icon"), 8),
             }
         )
     theme = data.get("theme") if data.get("theme") in THEMES else "ocean"
@@ -108,6 +120,10 @@ def sanitize(data: dict) -> dict:
         "new_page": bool(data.get("new_page")),
         "page_title": _clean_str(data.get("page_title"), 80),
         "page_subtitle": _clean_str(data.get("page_subtitle"), 120),
+        "layout": data.get("layout") if data.get("layout") in LAYOUTS else "",
+        "mode": data.get("mode") if data.get("mode") in MODES else "",
+        "background": data.get("background") if data.get("background") in BACKGROUNDS else "",
+        "command": data.get("command") if data.get("command") in COMMANDS else "",
         "operations": ops,
     }
 
@@ -122,16 +138,21 @@ def build_user_message(payload: dict) -> str:
         if b.get("text"):
             detail += f" — {b['text']}"
         if b.get("items"):
-            detail += " — " + " / ".join(b["items"])
+            detail += " — " + " / ".join(str(i) for i in b["items"])
         if b.get("formula"):
             detail += f" — {b['formula']}"
         lines.append(f"- [{b.get('id')}] ({b.get('kind')}) {detail}"[:400])
-    board_txt = "\n".join(lines) or "(page vide)"
+    kinds = [b.get("kind") for b in board if isinstance(b, dict)]
+    counts = ", ".join(f"{k} x{kinds.count(k)}" for k in sorted(set(kinds), key=str)) or "aucun"
+    plan = [_clean_str(t, 80) or "(sans titre)" for t in (payload.get("plan") or [])[:30]]
+    plan_txt = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(plan)) or "(début du cours)"
+    page_index = int(payload.get("page_index") or 0)
     return (
         f"MATIÈRE ACTUELLE : {_clean_str(payload.get('subject'), 30) or 'inconnue'}\n"
-        f"PAGE {int(payload.get('page_index') or 0) + 1} — titre actuel : "
-        f"{_clean_str(payload.get('page_title'), 80) or '(aucun)'}\n\n"
-        f"TABLEAU :\n{board_txt}\n\n"
+        f"PLAN :\n{plan_txt}\n\n"
+        f"PAGE ACTUELLE (n°{page_index + 1}) : « {_clean_str(payload.get('page_title'), 80) or 'sans titre'} » "
+        f"({_clean_str(payload.get('layout'), 20) or 'grille'}) : {len(lines)} blocs ({counts})\n"
+        f"{chr(10).join(lines) or '(page vide)'}\n\n"
         f"CONTEXTE (dit juste avant) :\n{_clean_str(payload.get('context'), 3000) or '(début du cours)'}\n\n"
         f"NOUVELLE PAROLE :\n{_clean_str(payload.get('speech'), 3000)}"
     )

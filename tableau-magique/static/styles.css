@@ -38,17 +38,18 @@ body.mode-nuit {
   --shadow: 0 1.2em 3em -1.2em rgba(0, 0, 0, .7);
 }
 /* Mode jour : papier, pour les salles très éclairées */
+/* Mode jour (par défaut) : blanc lumineux, idéal au vidéoprojecteur */
 body.mode-jour {
-  --bg: #f5f0e6;
-  --ink: #1d1a16;
-  --muted: #6b6358;
-  --card: #fffdf8;
-  --card-edge: rgba(40, 30, 10, .1);
-  --accent-ink: color-mix(in oklab, var(--a1) 55%, black);
-  --accent2-ink: color-mix(in oklab, var(--a2) 55%, black);
-  --accent3-ink: color-mix(in oklab, var(--a3) 55%, black);
-  --blob-opacity: .28;
-  --shadow: 0 1em 2.4em -1.2em rgba(60, 40, 10, .28);
+  --bg: #fbfbf9;
+  --ink: #15161a;
+  --muted: #5f6370;
+  --card: #ffffff;
+  --card-edge: rgba(20, 22, 40, .09);
+  --accent-ink: color-mix(in oklab, var(--a1) 52%, black);
+  --accent2-ink: color-mix(in oklab, var(--a2) 52%, black);
+  --accent3-ink: color-mix(in oklab, var(--a3) 52%, black);
+  --blob-opacity: .2;
+  --shadow: 0 .9em 2.2em -1.1em rgba(25, 30, 60, .22);
 }
 
 * { box-sizing: border-box; }
@@ -126,8 +127,8 @@ claude-share { --claude-color: var(--ink); --claude-background: color-mix(in okl
   font-size: calc(clamp(13px, 1.12vw, 28px) * var(--fit, 1));
   transition: transform 1s var(--ease-out), opacity .8s ease, filter .8s ease;
 }
-.page.before { transform: translateX(-8%) scale(.96); opacity: 0; filter: blur(14px); pointer-events: none; }
-.page.after { transform: translateX(8%) scale(.96); opacity: 0; filter: blur(14px); pointer-events: none; }
+.page.before { transform: translateX(-14%) scale(.9) rotate(-1deg); opacity: 0; filter: blur(16px); pointer-events: none; }
+.page.after { transform: translateX(14%) scale(.9) rotate(1deg); opacity: 0; filter: blur(16px); pointer-events: none; }
 
 .page-head { margin: 0 0 1.4em; max-width: 70em; }
 .eyebrow {
@@ -236,6 +237,7 @@ mark.hl {
 .k-remember   { --span: 6; --c: var(--a1); }
 .k-timeline   { --span: 12; --c: var(--a2); --c-ink: var(--accent2-ink); }
 .k-image      { --span: 4; --c: var(--a1); padding: .6em .6em 1em; --tilt: -2deg; }
+.k-diagram    { --span: 12; --c: var(--a1); }
 
 /* liste */
 .card ul { list-style: none; margin: .2em 0 0; padding: 0; display: grid; gap: .5em; }
@@ -258,7 +260,8 @@ mark.hl {
 
 /* formule */
 .formula-box {
-  font-size: 1.55em; padding: .6em .2em .4em; overflow-x: auto; overflow-y: hidden; text-align: center;
+  --formula-size: 1.55em;
+  font-size: var(--formula-size); padding: .6em .2em .4em; overflow-x: auto; overflow-y: hidden; text-align: center;
   color: var(--ink);
 }
 .formula-box .katex-display { margin: 0; }
@@ -329,6 +332,9 @@ mark.hl {
     var(--night);
   animation: fade-in 1s ease both;
 }
+.img-art i { font-style: normal; font-size: 4.2em; line-height: 1; filter: drop-shadow(0 .15em .4em rgba(0,0,0,.3)); animation: float 5s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-.12em) rotate(3deg); } }
+.img-art { flex-direction: column; gap: .25em; display: flex !important; align-items: center; justify-content: center; }
 .img-art span { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 2.2em; opacity: .9; color: #fff; text-shadow: 0 .1em 1em rgba(0,0,0,.4); line-height: 1.05; }
 @keyframes fade-in { from { opacity: 0; } }
 .k-image figcaption { font-family: var(--hand); font-size: 1.45em; text-align: center; margin-top: .45em; line-height: 1.05; }
@@ -450,7 +456,96 @@ body.welcoming .stage, body.welcoming .dock, body.welcoming .subject-chip, body.
 .status-ai.ko::before { background: #ffb020; }
 
 /* ---------- Petits écrans ---------- */
+/* ---------- Fonds au choix ---------- */
+body.bg-grille .dots {
+  background-image: linear-gradient(color-mix(in oklab, var(--ink) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--ink) 9%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px; mask-image: none; opacity: .8;
+}
+body.bg-lignes .dots {
+  background-image: linear-gradient(transparent 31px, color-mix(in oklab, var(--a2) 35%, transparent) 31px);
+  background-size: 100% 32px; mask-image: none; opacity: .7;
+}
+body.bg-uni .dots { opacity: 0; }
+body.bg-uni { --blob-opacity: .06; }
+body.bg-aurore { --blob-opacity: .75; }
+body.mode-jour.bg-aurore { --blob-opacity: .42; }
+.dots { transition: opacity .8s ease; }
+
+/* Changement de couleur ou de fond : une vague balaie l'écran */
+.wipe {
+  position: fixed; left: 50%; top: 50%; width: 30vmax; height: 30vmax; margin: -15vmax 0 0 -15vmax; z-index: 0;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in oklab, var(--a1) 55%, transparent), color-mix(in oklab, var(--a2) 25%, transparent) 55%, transparent 70%);
+  animation: wipe 1.5s var(--ease-out) forwards;
+}
+@keyframes wipe { from { transform: scale(0); opacity: 1; } to { transform: scale(6); opacity: 0; } }
+
+/* Nouvelle partie : voile derrière le grand titre */
+.veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(60% 50% at 50% 42%, var(--bg) 40%, color-mix(in oklab, var(--bg) 80%, transparent));
+  animation: veil 2s ease forwards;
+}
+@keyframes veil { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+.page-head { position: relative; z-index: 2; transform-origin: center; }
+
+/* Carte « en direct » : celle dont parle le prof */
+.card { transition: box-shadow .8s ease, border-color .8s ease; }
+.card.fresh {
+  border-color: color-mix(in oklab, var(--c, var(--a1)) 55%, transparent);
+  box-shadow: var(--shadow), 0 0 0 .18em color-mix(in oklab, var(--c, var(--a1)) 22%, transparent),
+    0 1.4em 3em -1.4em color-mix(in oklab, var(--c, var(--a1)) 60%, transparent);
+}
+
+/* ---------- Schéma ---------- */
+.k-diagram h3 { font-size: 1.7em; }
+.k-diagram .ico { font-size: 1.1em; transform: rotate(1.5deg); }
+.flow { display: flex; align-items: stretch; gap: 0; margin-top: .9em; }
+.node {
+  flex: 1 1 0; min-width: 0; position: relative; padding: 1.1em .9em .95em; border-radius: 1em; text-align: center;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--c) 16%, var(--card)), var(--card));
+  border: 1.5px solid color-mix(in oklab, var(--c) 45%, transparent);
+  opacity: 0; transform: translateY(1em) scale(.85);
+  animation: pop .7s var(--ease-spring) var(--t) forwards;
+}
+.node .num {
+  position: absolute; top: -.85em; left: 50%; transform: translateX(-50%);
+  width: 1.7em; height: 1.7em; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c); color: var(--night); font-weight: 700; font-size: .9em; box-shadow: 0 .3em .8em -.2em var(--c);
+}
+.node b { display: block; font-family: var(--serif); font-size: 1.22em; line-height: 1.1; margin-top: .25em; }
+.node small { display: block; margin-top: .35em; color: var(--muted); font-size: .88em; line-height: 1.3; }
+.arrow { flex: none; width: 2.6em; display: grid; place-items: center; opacity: 0; animation: appear .3s ease var(--t) forwards; }
+@keyframes appear { to { opacity: 1; } }
+.arrow svg { width: 100%; overflow: visible; }
+.arrow path { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .6s var(--ease-out) var(--t) forwards; }
+@keyframes pop { to { opacity: 1; transform: none; } }
+
+/* ---------- Mises en page ---------- */
+.page[data-layout="titre"] .page-head { margin: 9vh auto 2.4em; text-align: center; max-width: 60em; }
+.page[data-layout="titre"] .page-title { font-size: 4.4em; }
+.page[data-layout="titre"] .grid { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 1.2em; }
+.page[data-layout="titre"] .card { width: min(30em, 46%); margin: 0; }
+.page[data-layout="titre"] .k-image { width: min(26em, 40%); }
+.page[data-layout="comparaison"] .card { --span: 6; }
+.page[data-layout="comparaison"] .k-diagram, .page[data-layout="comparaison"] .k-timeline { --span: 12; }
+.page[data-layout="focus"] .card { --span: 5; }
+.page[data-layout="focus"] .card.hero { --span: 7; }
+.page[data-layout="focus"] .card.hero.k-fact .fact-num { font-size: 6em; }
+.page[data-layout="focus"] .card.hero.k-formula .formula-box { --formula-size: 2.4em; }
+.page[data-layout="schema"] .card { --span: 4; }
+.page[data-layout="schema"] .card.hero { --span: 12; font-size: 1.18em; padding: 1.4em 1.6em 1.6em; }
+.page[data-layout="schema"] .card.hero .node { padding: 1.4em 1em 1.2em; }
+.card.hero { transition: font-size .6s var(--ease-out); }
+
 @media (max-width: 800px) {
+  .flow { flex-direction: column; }
+  .arrow { width: auto; height: 2.2em; }
+  .arrow svg { width: 2.2em; transform: rotate(90deg); }
+  .page[data-layout="titre"] .card, .page[data-layout="titre"] .k-image { width: 100%; }
+  .page[data-layout="titre"] .page-title { font-size: 3em; }
+
   .grid { grid-template-columns: 1fr; }
   .card { --span: 1 !important; grid-column: span 1; }
   .page { padding: 4.2rem 1.1rem 6.4rem; overflow-y: auto; }

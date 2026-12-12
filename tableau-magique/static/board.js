@@ -1,4 +1,4 @@
-/* Le tableau : pages (diapositives), blocs, mise en page maçonnerie et animations. */
+/* Le tableau : pages (diapositives), mises en page, blocs et animations. */
 (function () {
   const LABELS = {
     definition: "Définition",
@@ -12,9 +12,15 @@
     remember: "À retenir",
     timeline: "Frise",
     image: "",
+    diagram: "Schéma",
   };
   const THEMES = ["ocean", "foret", "braise", "aurore", "encre", "solaire"];
+  const LAYOUTS = ["grille", "focus", "schema", "titre", "comparaison"];
+  const BACKGROUNDS = ["points", "grille", "lignes", "uni", "aurore"];
+  const HERO_KINDS = ["diagram", "image", "formula", "fact", "quote", "timeline"];
   const ROW = 6; // hauteur d'une rangée de la grille (px), voir styles.css
+  const EASE = "cubic-bezier(.16, 1, .3, 1)";
+  const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -35,9 +41,12 @@
     onChange: () => {},
   };
 
+  /* ---------- Pages ---------- */
+
   function newPageEl() {
     const el = document.createElement("section");
     el.className = "page after is-empty";
+    el.dataset.layout = "grille";
     el.innerHTML = `
       <div class="page-head">
         <div class="eyebrow"></div>
@@ -50,7 +59,7 @@
   }
 
   function addPage() {
-    const page = { el: newPageEl(), title: "", subtitle: "", blocks: new Map(), transcript: "" };
+    const page = { el: newPageEl(), title: "", subtitle: "", layout: "grille", blocks: new Map(), transcript: "" };
     state.pages.push(page);
     return page;
   }
@@ -69,11 +78,36 @@
 
   const cur = () => state.pages[state.current];
 
+  /* ---------- Apparence ---------- */
+
+  function wipe() {
+    if (reduced()) return;
+    const w = document.createElement("div");
+    w.className = "wipe";
+    document.body.appendChild(w);
+    setTimeout(() => w.remove(), 1600);
+  }
+
   function setTheme(theme) {
     if (!THEMES.includes(theme) || theme === state.theme) return;
     document.body.classList.remove("theme-" + state.theme);
     document.body.classList.add("theme-" + theme);
     state.theme = theme;
+    wipe();
+  }
+
+  function setMode(mode) {
+    if (mode !== "jour" && mode !== "nuit") return;
+    if (document.body.classList.contains("mode-" + mode)) return;
+    document.body.classList.toggle("mode-jour", mode === "jour");
+    document.body.classList.toggle("mode-nuit", mode === "nuit");
+    wipe();
+    scheduleLayout();
+  }
+
+  function setBackground(bg) {
+    if (!BACKGROUNDS.includes(bg)) return;
+    BACKGROUNDS.forEach((b) => document.body.classList.toggle("bg-" + b, b === bg));
   }
 
   function setSubject(subject) {
@@ -89,13 +123,42 @@
       page.subtitle = subtitle;
       page.el.querySelector(".eyebrow").innerHTML = words(subtitle, 0, 0.03);
     }
-    if (!title || title === page.title) return;
+    if (!title || title === page.title) return false;
     page.title = title;
     const h = page.el.querySelector(".page-title");
     h.classList.remove("placeholder");
     h.innerHTML = words(title, 0.05, 0.16) +
       `<svg class="underline" viewBox="0 0 400 14" preserveAspectRatio="none" aria-hidden="true">` +
       `<path d="M3 9 C 70 3, 150 12, 220 7 S 340 4, 397 8"/></svg>`;
+    return true;
+  }
+
+  function setLayout(page, layout) {
+    if (!LAYOUTS.includes(layout) || layout === page.layout) return;
+    page.layout = layout;
+    page.el.dataset.layout = layout;
+  }
+
+  // Nouvelle partie : le titre apparaît en grand au centre de l'écran, puis file à sa place.
+  function introTitle(page) {
+    if (reduced() || window.innerWidth <= 800) return;
+    const head = page.el.querySelector(".page-head");
+    const h = page.el.querySelector(".page-title");
+    const r = h.getBoundingClientRect();
+    if (!r.width) return;
+    const hr = head.getBoundingClientRect();
+    const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+    const dy = window.innerHeight * 0.42 - (r.top + r.height / 2);
+    head.style.transformOrigin = `${r.left + r.width / 2 - hr.left}px ${r.top + r.height / 2 - hr.top}px`;
+    const big = `translate(${dx}px, ${dy}px) scale(1.45)`;
+    head.animate(
+      [{ transform: big, offset: 0 }, { transform: big, offset: 0.5 }, { transform: "none" }],
+      { duration: 2000, easing: "cubic-bezier(.65, 0, .35, 1)" },
+    );
+    const veil = document.createElement("div");
+    veil.className = "veil";
+    page.el.appendChild(veil);
+    setTimeout(() => veil.remove(), 2000);
   }
 
   /* ---------- Contenu des blocs ---------- */
@@ -142,7 +205,7 @@
     const credit = card.querySelector(".credit");
     const query = b.image_query || b.title;
     const fallback = () => {
-      frame.innerHTML = `<div class="img-art"><span>${esc(query)}</span></div>`;
+      frame.innerHTML = `<div class="img-art">${b.icon ? `<i>${esc(b.icon)}</i>` : ""}<span>${esc(query)}</span></div>`;
       scheduleLayout();
     };
     window.TMImages.find(query).then((res) => {
@@ -164,12 +227,30 @@
     });
   }
 
+  // Schéma : étapes reliées par des flèches qui se dessinent l'une après l'autre.
+  function renderDiagram(card, b, d) {
+    const steps = (b.items && b.items.length ? b.items : [b.text]).filter(Boolean).map((it) => {
+      const [t, ...rest] = String(it).split("|");
+      return { t: t.trim(), s: rest.join("|").trim() };
+    });
+    const parts = [];
+    steps.forEach((st, i) => {
+      const t = d + 0.35 + i * 0.45;
+      if (i) parts.push(`<div class="arrow" style="--t:${(t - 0.2).toFixed(2)}s"><svg viewBox="0 0 48 20" aria-hidden="true"><path d="M2 10 H40"/><path d="M33 3 L42 10 L33 17"/></svg></div>`);
+      parts.push(`<div class="node" style="--t:${t.toFixed(2)}s"><span class="num">${i + 1}</span><b>${esc(st.t)}</b>${st.s ? `<small>${esc(st.s)}</small>` : ""}</div>`);
+    });
+    card.innerHTML = `<div class="label">${b.icon ? `<span class="ico">${esc(b.icon)}</span>` : ""}${esc(LABELS.diagram)}</div>` +
+      `${b.title ? `<h3>${words(b.title, d + 0.1, 0.1)}</h3>` : ""}<div class="flow" style="--n:${steps.length}">${parts.join("")}</div>`;
+  }
+
   function fill(card, b, d) {
     const label = b.kind === "list" ? (b.title || "") : LABELS[b.kind];
     const labelHTML = label ? `<div class="label">${esc(label)}</div>` : "";
     switch (b.kind) {
       case "image":
         return renderImage(card, b, d);
+      case "diagram":
+        return renderDiagram(card, b, d);
       case "definition":
       case "key_point":
       case "example":
@@ -209,11 +290,18 @@
     }
   }
 
-  const signature = (b) => JSON.stringify([b.kind, b.title, b.text, b.items, b.image_query, b.formula]);
+  const signature = (b) => JSON.stringify([b.kind, b.title, b.text, b.items, b.image_query, b.formula, b.icon]);
 
-  function upsert(page, b, order) {
+  // Le bloc qui vient de bouger est mis en lumière quelques secondes.
+  function spotlight(page, card) {
+    page.el.querySelectorAll(".card.fresh").forEach((c) => c !== card && c.classList.remove("fresh"));
+    card.classList.add("fresh");
+    clearTimeout(card._fresh);
+    card._fresh = setTimeout(() => card.classList.remove("fresh"), 5000);
+  }
+
+  function upsert(page, b, d) {
     const existing = page.blocks.get(b.id);
-    const d = order * 0.22;
     if (existing) {
       if (signature(existing.data) === signature(b)) return;
       const card = existing.el;
@@ -229,6 +317,7 @@
       card.classList.add("updated");
       setTimeout(() => card.classList.remove("updated"), 1300);
       existing.data = b;
+      spotlight(page, card);
       return;
     }
     const card = document.createElement("article");
@@ -239,6 +328,7 @@
     page.el.querySelector(".grid").appendChild(card);
     page.blocks.set(b.id, { el: card, data: b });
     page.el.classList.remove("is-empty");
+    spotlight(page, card);
   }
 
   function remove(page, id) {
@@ -259,6 +349,19 @@
     requestAnimationFrame(() => { layoutQueued = false; layoutAll(); });
   }
 
+  // Dans les mises en page « focus » et « schéma », le premier visuel devient la vedette.
+  function markHero(page) {
+    let hero = null;
+    if (page.layout === "focus" || page.layout === "schema") {
+      const want = page.layout === "schema" ? ["diagram", ...HERO_KINDS] : HERO_KINDS;
+      for (const k of want) {
+        hero = [...page.blocks.values()].find((b) => b.data.kind === k);
+        if (hero) break;
+      }
+    }
+    page.blocks.forEach((b) => b.el.classList.toggle("hero", b === hero));
+  }
+
   function masonry(page) {
     const grid = page.el.querySelector(".grid");
     for (const card of grid.children) {
@@ -267,8 +370,22 @@
     }
   }
 
+  // Une formule trop large rétrécit jusqu'à tenir dans sa carte.
+  function fitFormulas(page) {
+    page.el.querySelectorAll(".formula-box").forEach((box) => {
+      box.style.fontSize = "";
+      let k = 1;
+      while (box.scrollWidth > box.clientWidth + 1 && k > 0.4) {
+        k *= 0.9;
+        box.style.fontSize = `calc(${k.toFixed(3)} * var(--formula-size, 1.55em))`;
+      }
+    });
+  }
+
   function fit(page) {
     const el = page.el;
+    markHero(page);
+    fitFormulas(page);
     if (window.innerWidth <= 800) { el.style.setProperty("--fit", 1); masonry(page); return; }
     let f = 1;
     el.style.setProperty("--fit", f);
@@ -276,30 +393,64 @@
     while (el.scrollHeight > el.clientHeight + 2 && f > 0.5) {
       f -= 0.05;
       el.style.setProperty("--fit", f.toFixed(2));
+      fitFormulas(page);
       masonry(page);
     }
   }
 
+  // Les cartes glissent vers leur nouvelle place au lieu de sauter (technique FLIP).
   function layoutAll() {
+    const page = cur();
+    const cards = page ? [...page.el.querySelectorAll(".card")] : [];
+    const before = new Map(cards.map((c) => [c, [c.offsetLeft, c.offsetTop]]));
     state.pages.forEach(fit);
+    if (reduced()) return;
+    for (const c of cards) {
+      const [x, y] = before.get(c);
+      const dx = x - c.offsetLeft;
+      const dy = y - c.offsetTop;
+      if (Math.abs(dx) + Math.abs(dy) < 3 || !c.isConnected) continue;
+      c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+        { duration: 750, easing: EASE, composite: "add" });
+    }
   }
 
   /* ---------- API publique ---------- */
 
+  function clearPage(page) {
+    [...page.blocks.keys()].forEach((id) => remove(page, id));
+  }
+
   function apply(resp) {
     if (!resp) return;
     let page = cur();
-    if (resp.new_page && page.blocks.size > 0) {
-      page = addPage();
-      go(state.pages.length - 1);
-    }
+
+    if (resp.command === "suivante" && state.current < state.pages.length - 1) go(state.current + 1);
+    else if (resp.command === "precedente") go(state.current - 1);
+    page = cur();
+    if (resp.command === "effacer") clearPage(page);
+
+    setMode(resp.mode);
+    setBackground(resp.background);
     setTheme(resp.theme);
     setSubject(resp.subject);
-    setTitle(page, resp.page_title, resp.page_subtitle);
+
+    let base = 0;
+    let fresh = false;
+    if (resp.new_page && (page.blocks.size > 0 || page.title)) {
+      page = addPage();
+      go(state.pages.length - 1);
+      fresh = true;
+      base = 1.1; // les blocs arrivent après le titre
+    }
+    setLayout(page, resp.layout);
+    const titled = setTitle(page, resp.page_title, resp.page_subtitle);
+    if (fresh && titled) requestAnimationFrame(() => requestAnimationFrame(() => introTitle(page)));
+
     let order = 0;
     for (const op of resp.operations || []) {
       if (op.op === "remove") remove(page, op.id);
-      else upsert(page, op, order++);
+      else upsert(page, op, base + 0.22 * order++);
     }
     scheduleLayout();
     setTimeout(scheduleLayout, 400);
@@ -319,6 +470,8 @@
     state.pages = [];
     state.subject = "";
     document.getElementById("subject").classList.remove("on");
+    setMode("jour");
+    setBackground("points");
     addPage();
     go(0);
   }
@@ -339,7 +492,10 @@
     current: () => state.current,
     count: () => state.pages.length,
     page: cur,
+    plan: () => state.pages.map((p) => p.title),
     meta: () => ({ subject: state.subject, theme: state.theme }),
+    setMode,
+    setBackground,
     relayout: scheduleLayout,
   };
 })();

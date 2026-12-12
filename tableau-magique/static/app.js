@@ -7,8 +7,8 @@
     typeInput: $("typeInput"), aiStatus: $("aiStatus"),
   };
 
-  const SEND_WORDS = 22;   // on envoie dès qu'on a ~22 mots…
-  const SEND_PAUSE = 4500; // …ou après une pause du prof (ms)
+  const SEND_WORDS = 14;   // on envoie dès qu'on a ~14 mots…
+  const SEND_PAUSE = 2500; // …ou après une courte pause du prof (ms)
 
   let aiReady = false;
   const NO_AI = TMAI.inArtifact
@@ -95,8 +95,8 @@
     try {
       const meta = TMBoard.meta();
       TMBoard.apply(await TMAI.ask({
-        speech, context, board: TMBoard.snapshot(),
-        page_title: page.title, page_index: TMBoard.current(),
+        speech, context, board: TMBoard.snapshot(), plan: TMBoard.plan(),
+        page_title: page.title, page_index: TMBoard.current(), layout: page.layout,
         subject: meta.subject, theme: meta.theme,
       }));
     } catch (e) {
@@ -177,11 +177,7 @@
   ui.mic.onclick = () => (speech.active ? stopLive() : startLive());
   $("prevBtn").onclick = () => TMBoard.prev();
   $("nextBtn").onclick = () => TMBoard.next();
-  $("modeBtn").onclick = () => {
-    const jour = document.body.classList.toggle("mode-jour");
-    document.body.classList.toggle("mode-nuit", !jour);
-    TMBoard.relayout();
-  };
+  $("modeBtn").onclick = () => TMBoard.setMode(document.body.classList.contains("mode-jour") ? "nuit" : "jour");
   $("exportBtn").onclick = () => window.print();
   $("fsBtn").onclick = toggleFullscreen;
   $("typeBtn").onclick = () => {

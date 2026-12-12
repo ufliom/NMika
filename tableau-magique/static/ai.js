@@ -4,7 +4,12 @@
      et la dictée de Claude via claude.use("dictation"). */
 (function () {
   const inArtifact = !!(window.claude && typeof window.claude.use === "function");
-  const KINDS = ["definition", "key_point", "image", "formula", "list", "example", "remember", "fact", "timeline", "warning", "quote"];
+  const KINDS = ["definition", "key_point", "image", "formula", "list", "example", "remember", "fact", "timeline", "warning", "quote", "diagram"];
+  const LAYOUTS = ["grille", "focus", "schema", "titre", "comparaison"];
+  const MODES = ["jour", "nuit"];
+  const BACKGROUNDS = ["points", "grille", "lignes", "uni", "aurore"];
+  const COMMANDS = ["suivante", "precedente", "effacer"];
+  const pick = (v, list) => (list.includes(v) ? v : "");
   const THEMES = ["ocean", "foret", "braise", "aurore", "encre", "solaire"];
 
   let caps = { sample: null, dictation: null };
@@ -37,6 +42,7 @@
         items: (Array.isArray(op.items) ? op.items : []).map((i) => clean(i, 120)).filter(Boolean).slice(0, 6),
         image_query: clean(op.image_query, 90),
         formula: typeof op.formula === "string" ? op.formula.slice(0, 300) : "",
+        icon: clean(op.icon, 8),
       });
     }
     return {
@@ -45,21 +51,30 @@
       new_page: !!data.new_page,
       page_title: clean(data.page_title, 80),
       page_subtitle: clean(data.page_subtitle, 120),
+      layout: pick(data.layout, LAYOUTS),
+      mode: pick(data.mode, MODES),
+      background: pick(data.background, BACKGROUNDS),
+      command: pick(data.command, COMMANDS),
       operations: ops,
     };
   }
 
   function userMessage(p) {
-    const lines = (p.board || []).slice(0, 12).map((b) => {
+    const board = (p.board || []).slice(0, 12);
+    const lines = board.map((b) => {
       let d = b.title || "";
       if (b.text) d += ` — ${b.text}`;
       if (b.items && b.items.length) d += " — " + b.items.join(" / ");
       if (b.formula) d += ` — ${b.formula}`;
       return `- [${b.id}] (${b.kind}) ${d}`.slice(0, 400);
     });
+    const kinds = board.map((b) => b.kind);
+    const counts = [...new Set(kinds)].sort().map((k) => `${k} x${kinds.filter((x) => x === k).length}`).join(", ") || "aucun";
+    const plan = (p.plan || []).slice(0, 30).map((t, i) => `${i + 1}. ${clean(t, 80) || "(sans titre)"}`).join("\n") || "(début du cours)";
     return `MATIÈRE ACTUELLE : ${clean(p.subject, 30) || "inconnue"}\n` +
-      `PAGE ${(p.page_index || 0) + 1} — titre actuel : ${clean(p.page_title, 80) || "(aucun)"}\n\n` +
-      `TABLEAU :\n${lines.join("\n") || "(page vide)"}\n\n` +
+      `PLAN :\n${plan}\n\n` +
+      `PAGE ACTUELLE (n°${(p.page_index || 0) + 1}) : « ${clean(p.page_title, 80) || "sans titre"} » (${clean(p.layout, 20) || "grille"}) : ${lines.length} blocs (${counts})\n` +
+      `${lines.join("\n") || "(page vide)"}\n\n` +
       `CONTEXTE (dit juste avant) :\n${clean(p.context, 3000) || "(début du cours)"}\n\n` +
       `NOUVELLE PAROLE :\n${clean(p.speech, 3000)}`;
   }
@@ -68,9 +83,11 @@
 FORMAT DE RÉPONSE : réponds uniquement par un objet JSON, sans texte autour :
 {"subject": string, "theme": "ocean"|"foret"|"braise"|"aurore"|"encre"|"solaire", "new_page": boolean,
  "page_title": string, "page_subtitle": string,
+ "layout": ""|"grille"|"focus"|"schema"|"titre"|"comparaison", "mode": ""|"jour"|"nuit",
+ "background": ""|"points"|"grille"|"lignes"|"uni"|"aurore", "command": ""|"suivante"|"precedente"|"effacer",
  "operations": [{"op": "add"|"update"|"remove", "id": string,
-   "kind": "definition"|"key_point"|"image"|"formula"|"list"|"example"|"remember"|"fact"|"timeline"|"warning"|"quote",
-   "title": string, "text": string, "items": [string], "image_query": string, "formula": string}]}
+   "kind": "definition"|"key_point"|"image"|"formula"|"list"|"example"|"remember"|"fact"|"timeline"|"warning"|"quote"|"diagram",
+   "title": string, "text": string, "items": [string], "image_query": string, "formula": string, "icon": string}]}
 Tous les champs sont obligatoires (chaînes vides ou listes vides quand ils ne servent pas).`;
 
   async function ask(payload) {
@@ -88,7 +105,7 @@ Tous les champs sont obligatoires (chaînes vides ou listes vides quand ils ne s
     if (!caps.sample) throw new Error("l'IA de Claude n'est pas disponible sur cette page.");
     const prompt = `${await getSystem()}\n${FORMAT}\n\n${userMessage(payload)}`;
     try {
-      return sanitize(await caps.sample.json(prompt, { modelTier: "quick", cache: false }));
+      return sanitize(await caps.sample.json(prompt, { modelTier: "default", cache: false }));
     } catch (e) {
       if (e && e.code === "rate_limited") throw new Error("trop de demandes d'un coup, on réessaie dans un instant.");
       if (e && e.code === "not_granted") throw new Error("accès à Claude refusé pour cette page.");

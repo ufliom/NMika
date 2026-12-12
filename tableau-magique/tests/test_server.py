@@ -18,9 +18,10 @@ REPONSE = {
     "new_page": False,
     "page_title": "Le théorème de Pythagore",
     "page_subtitle": "Géométrie · Triangles rectangles",
+    "layout": "focus", "mode": "", "background": "", "command": "",
     "operations": [
         {"op": "add", "id": "f-pyth", "kind": "formula", "title": "Pythagore", "text": "c est l'hypoténuse",
-         "items": [], "image_query": "", "formula": "a^2 + b^2 = c^2"},
+         "items": [], "image_query": "", "formula": "a^2 + b^2 = c^2", "icon": ""},
     ],
 }
 
@@ -60,7 +61,19 @@ class TestSanitize(unittest.TestCase):
         msg = server.build_user_message({"speech": "bonjour", "board": [
             {"id": "d1", "kind": "definition", "title": "Atome", "text": "plus petite partie"}]})
         self.assertIn("[d1] (definition) Atome — plus petite partie", msg)
+        self.assertIn("1 blocs (definition x1)", msg)
         self.assertIn("NOUVELLE PAROLE :\nbonjour", msg)
+
+    def test_plan_et_champs_inconnus(self):
+        msg = server.build_user_message({"speech": "x", "plan": ["Intro", "L'IA dans l'usine"], "page_index": 1})
+        self.assertIn("1. Intro\n2. L'IA dans l'usine", msg)
+        self.assertIn("PAGE ACTUELLE (n°2)", msg)
+        out = server.sanitize({"layout": "bizarre", "mode": "nuit", "background": "lignes", "command": "effacer",
+                               "operations": [{"op": "add", "id": "s", "kind": "diagram", "items": ["A | a", "B | b"],
+                                               "icon": "🏭"}]})
+        self.assertEqual((out["layout"], out["mode"], out["background"], out["command"]), ("", "nuit", "lignes", "effacer"))
+        self.assertEqual(out["operations"][0]["kind"], "diagram")
+        self.assertEqual(out["operations"][0]["icon"], "🏭")
 
 
 class TestAskClaude(unittest.TestCase):
@@ -72,6 +85,7 @@ class TestAskClaude(unittest.TestCase):
         out = server.ask_claude({"speech": "a carré plus b carré égale c carré"})
         self.assertEqual(out["page_title"], "Le théorème de Pythagore")
         self.assertEqual(out["operations"][0]["formula"], "a^2 + b^2 = c^2")
+        self.assertEqual(out["layout"], "focus")
         kw = calls.calls[0]
         self.assertEqual(kw["model"], server.MODEL)
         self.assertEqual(kw["output_config"]["format"]["type"], "json_schema")

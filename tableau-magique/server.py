@@ -11,14 +11,34 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
-MODEL = os.environ.get("TABLEAU_MODEL", "claude-opus-5-5")
+# Deux façons de parler à Claude :
+#  - "abonnement" : passe par Claude Code (commande `claude`), connecté à ton abonnement Claude ;
+#  - "api"        : passe par l'API avec une clé (ANTHROPIC_API_KEY).
+# "auto" choisit l'API si une clé est définie, sinon l'abonnement si `claude` est installé.
+BACKEND = os.environ.get("TABLEAU_BACKEND", "auto").lower()
+CLAUDE_BIN = os.environ.get("TABLEAU_CLAUDE_BIN") or shutil.which("claude")
+
+
+def backend() -> str:
+    if BACKEND in ("api", "abonnement"):
+        return BACKEND
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return "api"
+    return "abonnement" if CLAUDE_BIN else "api"
+
+
+# Par l'abonnement, on prend Sonnet par défaut : rapide, et ça use moins ton quota.
+MODEL = os.environ.get("TABLEAU_MODEL") or ("sonnet" if backend() == "abonnement" else "claude-opus-5-5")
 EFFORT = os.environ.get("TABLEAU_EFFORT", "low")  # vitesse avant tout : c'est du direct
 MAX_BODY = 200_000
 
@@ -172,7 +192,50 @@ def get_client():
     return _client
 
 
+_prompt_file = None
+
+
+def ask_claude_code(payload: dict) -> dict:
+    """Demande à Claude via la commande `claude` (ton abonnement), sans outils ni mémoire."""
+    global _prompt_file
+    if _prompt_file is None or not Path(_prompt_file).exists():
+        fd, _prompt_file = tempfile.mkstemp(prefix="tableau-prompt-", suffix=".txt")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(SYSTEM_PROMPT)
+    cmd = [
+        CLAUDE_BIN, "-p",
+        "--output-format", "json",
+        "--json-schema", json.dumps(RESPONSE_SCHEMA, ensure_ascii=True, separators=(",", ":")),
+        "--system-prompt-file", _prompt_file,
+        "--tools", "",
+        "--no-session-persistence",
+        "--strict-mcp-config",
+        "--setting-sources", "",
+        "--model", MODEL,
+        "--effort", EFFORT,
+    ]
+    proc = subprocess.run(
+        cmd, input=build_user_message(payload), capture_output=True, text=True,
+        encoding="utf-8", timeout=120, cwd=tempfile.gettempdir(),
+    )
+    try:
+        out = json.loads(proc.stdout)
+    except ValueError:
+        detail = (proc.stderr or proc.stdout or "pas de réponse").strip().splitlines()
+        raise RuntimeError("Claude Code : " + (detail[-1] if detail else "erreur")[:240]) from None
+    if out.get("is_error"):
+        raise RuntimeError("Claude Code : " + str(out.get("result") or out.get("subtype"))[:240])
+    data = out.get("structured_output")
+    if not isinstance(data, dict):
+        text = str(out.get("result") or "").strip()
+        start, end = text.find("{"), text.rfind("}")
+        data = json.loads(text[start:end + 1]) if start >= 0 else {"operations": []}
+    return sanitize(data)
+
+
 def ask_claude(payload: dict) -> dict:
+    if backend() == "abonnement":
+        return ask_claude_code(payload)
     client = get_client()
     params = dict(
         model=MODEL,
@@ -195,6 +258,8 @@ def ask_claude(payload: dict) -> dict:
 
 
 def has_credentials() -> bool:
+    if backend() == "abonnement":
+        return bool(CLAUDE_BIN)
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
         return True
     return (Path.home() / ".config" / "anthropic").exists()
@@ -246,10 +311,18 @@ class Handler(SimpleHTTPRequestHandler):
 def main():
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"Tableau magique prêt : http://localhost:{port}   (modèle : {MODEL})")
+    url = f"http://localhost:{port}"
+    via = "ton abonnement Claude (Claude Code)" if backend() == "abonnement" else "l'API Claude"
+    print(f"Tableau magique prêt : {url}   (via {via}, modèle : {MODEL})")
     if not has_credentials():
-        print("⚠  Aucune clé Claude trouvée : seul le mode démo marchera.")
-        print("   Connecte-toi avec `ant auth login` ou définis ANTHROPIC_API_KEY.")
+        print("⚠  Claude introuvable : seul le mode démo marchera.")
+        print("   Installe Claude Code et connecte-toi une fois avec la commande `claude`,")
+        print("   ou définis ANTHROPIC_API_KEY pour passer par l'API.")
+    if os.environ.get("TABLEAU_NO_BROWSER") != "1":
+        import threading
+        import webbrowser
+
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

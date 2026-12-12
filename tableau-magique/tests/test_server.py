@@ -12,6 +12,10 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server  # noqa: E402
 
+# Par défaut on teste le chemin « API » ; le chemin « abonnement » a son propre test.
+server.BACKEND = "api"
+server.MODEL = "claude-opus-5-5"
+
 REPONSE = {
     "subject": "Maths",
     "theme": "ocean",
@@ -94,6 +98,40 @@ class TestAskClaude(unittest.TestCase):
     def test_refus(self):
         server._client, _ = fake_client("", stop_reason="refusal")
         self.assertEqual(server.ask_claude({"speech": "x"})["operations"], [])
+
+
+class TestAbonnement(unittest.TestCase):
+    """Chemin « abonnement » : on remplace la commande `claude` par un faux script."""
+
+    def setUp(self):
+        import tempfile
+
+        self.dir = tempfile.mkdtemp()
+        self.log = Path(self.dir) / "args.json"
+        fake = Path(self.dir) / "claude"
+        fake.write_text(
+            "#!" + sys.executable + "\n"
+            "import json, sys\n"
+            f"open({str(self.log)!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read()}}))\n"
+            f"print(json.dumps({{'type': 'result', 'is_error': False, 'result': '', 'structured_output': {REPONSE!r}}}))\n",
+            encoding="utf-8",
+        )
+        fake.chmod(0o755)
+        self.old = (server.BACKEND, server.CLAUDE_BIN)
+        server.BACKEND, server.CLAUDE_BIN = "abonnement", str(fake)
+
+    def tearDown(self):
+        server.BACKEND, server.CLAUDE_BIN = self.old
+
+    @unittest.skipIf(sys.platform.startswith("win"), "faux script shebang")
+    def test_passe_par_claude_code(self):
+        out = server.ask_claude({"speech": "a carré plus b carré égale c carré"})
+        self.assertEqual(out["page_title"], "Le théorème de Pythagore")
+        sent = json.loads(self.log.read_text())
+        self.assertIn("--json-schema", sent["argv"])
+        self.assertEqual(sent["argv"][sent["argv"].index("--tools") + 1], "")
+        self.assertIn("a carré plus b carré", sent["stdin"])
+        self.assertTrue(server.has_credentials())
 
 
 class TestHttp(unittest.TestCase):

@@ -9,14 +9,27 @@ Quand le prof passe à une autre partie, le tableau change tout seul de diaposit
 
 ## Lancer
 
+### Le plus simple : avec ton abonnement Claude (sans clé API)
+
+1. Installe **Python 3** ([python.org](https://www.python.org/downloads/), coche « Add python.exe to PATH » sous Windows).
+2. Installe **Claude Code** puis connecte-toi une fois à ton compte Claude :
+   - Windows (PowerShell) : `irm https://claude.ai/install.ps1 | iex`
+   - macOS / Linux : `curl -fsSL https://claude.ai/install.sh | bash`
+   - puis tape `claude` dans un terminal et suis la connexion.
+3. Double-clique sur **`lancer.bat`** (Windows) ou **`lancer.command`** (macOS). Le tableau s'ouvre tout seul
+   dans le navigateur (prends Chrome ou Edge pour la reconnaissance vocale).
+
+Le serveur appelle la commande `claude` (sans outils, sans mémoire) : les requêtes comptent sur ton abonnement.
+Par défaut il utilise **Sonnet**, rapide (environ 3 s par mise à jour) et plus léger pour ton quota.
+Sur ton ordinateur, les **images** sont cherchées sur Wikipédia / Wikimedia Commons.
+
+### Avec une clé API
+
 ```bash
 cd tableau-magique
 pip install -r requirements.txt
-
-# Connexion à Claude (une seule fois) :
-ant auth login            # ou : export ANTHROPIC_API_KEY=sk-ant-...
-
-python3 server.py         # puis ouvrir http://localhost:8000 dans Chrome ou Edge
+export ANTHROPIC_API_KEY=sk-ant-...   # dès qu'une clé est définie, le serveur passe par l'API
+python3 server.py
 ```
 
 Sans clé, le bouton **Voir la démo** marche quand même : c'est un cours de SVT scénarisé
@@ -61,11 +74,13 @@ formule (rendue avec KaTeX), citation, à retenir, frise chronologique, image.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `TABLEAU_MODEL` | `claude-opus-5-5` | Modèle Claude utilisé |
+| `TABLEAU_BACKEND` | `auto` | `abonnement` (commande `claude`), `api` (clé), ou `auto` (API si une clé est définie) |
+| `TABLEAU_MODEL` | `sonnet` (abonnement) / `claude-opus-5-5` (API) | Modèle Claude utilisé |
+| `TABLEAU_NO_BROWSER` | | Mets `1` pour ne pas ouvrir le navigateur au lancement |
 | `TABLEAU_EFFORT` | `low` | Profondeur de réflexion (`low` = réponse plus rapide, adapté au direct) |
 | `PORT` | `8000` | Port du serveur |
 
-**Coût indicatif :** une requête toutes les 15 à 30 secondes de parole, soit environ 120 à 240 par heure de cours.
+**Coût indicatif (API) :** une requête toutes les 15 à 30 secondes de parole, soit environ 120 à 240 par heure de cours.
 Avec Opus 5.5 (4 $ / 20 $ par million de jetons), compte de l'ordre de **2 à 5 $ par heure**.
 Pour beaucoup moins cher (quelques centimes de l'heure), essaie `TABLEAU_MODEL=claude-haiku-5-5` et compare la qualité.
 

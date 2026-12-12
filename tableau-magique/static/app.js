@@ -182,8 +182,14 @@
   $("fsBtn").onclick = toggleFullscreen;
   $("typeBtn").onclick = () => {
     const on = ui.typeBox.classList.toggle("on");
+    syncTyping();
     if (on) { hideWelcome(); ui.typeInput.focus(); }
   };
+  // Le champ clavier mange un peu de hauteur : on réserve la place pour ne rien cacher.
+  function syncTyping() {
+    document.body.classList.toggle("typing", ui.typeBox.classList.contains("on"));
+    setTimeout(() => TMBoard.relayout && TMBoard.relayout(), 50);
+  }
   $("typeStartBtn").onclick = () => {
     if (mode === "demo") stopDemo();
     if (!aiReady) toast(NO_AI, "error", 9000);
@@ -197,6 +203,7 @@
       flush();
     } else if (e.key === "Escape") {
       ui.typeBox.classList.remove("on");
+      syncTyping();
       ui.typeInput.blur();
     }
   });

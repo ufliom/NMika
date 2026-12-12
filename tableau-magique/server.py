@@ -38,6 +38,8 @@ KINDS = [
     "warning",     # piège / erreur fréquente
     "quote",       # citation : text = citation, title = auteur
     "diagram",     # schéma : items = étapes « Étape | précision », reliées par des flèches
+    "graph",       # courbe : formula = expression en x (syntaxe calculatrice), items = [xmin, xmax]
+    "timer",       # minuteur : text = durée (« 5 min »)
 ]
 LAYOUTS = ["", "grille", "focus", "schema", "titre", "comparaison"]
 MODES = ["", "jour", "nuit"]

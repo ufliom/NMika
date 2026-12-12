@@ -4,7 +4,7 @@
      et la dictée de Claude via claude.use("dictation"). */
 (function () {
   const inArtifact = !!(window.claude && typeof window.claude.use === "function");
-  const KINDS = ["definition", "key_point", "image", "formula", "list", "example", "remember", "fact", "timeline", "warning", "quote", "diagram"];
+  const KINDS = ["definition", "key_point", "image", "formula", "list", "example", "remember", "fact", "timeline", "warning", "quote", "diagram", "graph", "timer"];
   const LAYOUTS = ["grille", "focus", "schema", "titre", "comparaison"];
   const MODES = ["jour", "nuit"];
   const BACKGROUNDS = ["points", "grille", "lignes", "uni", "aurore"];
@@ -86,9 +86,11 @@ FORMAT DE RÉPONSE : réponds uniquement par un objet JSON, sans texte autour :
  "layout": ""|"grille"|"focus"|"schema"|"titre"|"comparaison", "mode": ""|"jour"|"nuit",
  "background": ""|"points"|"grille"|"lignes"|"uni"|"aurore", "command": ""|"suivante"|"precedente"|"effacer",
  "operations": [{"op": "add"|"update"|"remove", "id": string,
-   "kind": "definition"|"key_point"|"image"|"formula"|"list"|"example"|"remember"|"fact"|"timeline"|"warning"|"quote"|"diagram",
+   "kind": "definition"|"key_point"|"image"|"formula"|"list"|"example"|"remember"|"fact"|"timeline"|"warning"|"quote"|"diagram"|"graph"|"timer",
    "title": string, "text": string, "items": [string], "image_query": string, "formula": string, "icon": string}]}
-Tous les champs sont obligatoires (chaînes vides ou listes vides quand ils ne servent pas).`;
+Tous les champs sont obligatoires (chaînes vides ou listes vides quand ils ne servent pas).
+
+IMPORTANT : sur cet écran, les images ne peuvent pas s'afficher. N'utilise JAMAIS le type "image" : montre plutôt un graph, un diagram, une formula ou un fact.`;
 
   async function ask(payload) {
     if (!inArtifact) {

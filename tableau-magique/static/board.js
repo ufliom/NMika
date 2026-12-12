@@ -13,11 +13,13 @@
     timeline: "Frise",
     image: "",
     diagram: "Schéma",
+    graph: "Courbe",
+    timer: "Chrono",
   };
   const THEMES = ["ocean", "foret", "braise", "aurore", "encre", "solaire"];
   const LAYOUTS = ["grille", "focus", "schema", "titre", "comparaison"];
   const BACKGROUNDS = ["points", "grille", "lignes", "uni", "aurore"];
-  const HERO_KINDS = ["diagram", "image", "formula", "fact", "quote", "timeline"];
+  const HERO_KINDS = ["diagram", "graph", "image", "formula", "fact", "timer", "quote", "timeline"];
   const ROW = 6; // hauteur d'une rangée de la grille (px), voir styles.css
   const EASE = "cubic-bezier(.16, 1, .3, 1)";
   const reduced = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -205,6 +207,7 @@
     const credit = card.querySelector(".credit");
     const query = b.image_query || b.title;
     const fallback = () => {
+      card.classList.add("art"); // simple illustration : jamais en vedette, format réduit
       frame.innerHTML = `<div class="img-art">${b.icon ? `<i>${esc(b.icon)}</i>` : ""}<span>${esc(query)}</span></div>`;
       scheduleLayout();
     };
@@ -243,6 +246,54 @@
       `${b.title ? `<h3>${words(b.title, d + 0.1, 0.1)}</h3>` : ""}<div class="flow" style="--n:${steps.length}">${parts.join("")}</div>`;
   }
 
+  // Courbe d'une fonction, tracée pour de vrai.
+  function renderGraph(card, b, d) {
+    const [a, z] = (b.items || []).map((v) => parseFloat(String(v).replace(",", ".")));
+    card.innerHTML = `<div class="label">${esc(LABELS.graph)}</div>${b.title ? `<h3>${words(b.title, d + 0.1, 0.1)}</h3>` : ""}` +
+      `<div class="plot-box"></div>${b.text ? `<p>${words(b.text, d + 0.9)}</p>` : ""}`;
+    const box = card.querySelector(".plot-box");
+    try {
+      box.innerHTML = window.TMPlot.svg(b.formula || b.title, Number.isFinite(a) ? a : -5, Number.isFinite(z) ? z : 5);
+      box.style.setProperty("--t", (d + 0.3).toFixed(2) + "s");
+    } catch (e) {
+      box.className = "formula-box raw";
+      box.textContent = b.formula || b.title;
+    }
+  }
+
+  // Minuteur : anneau qui se vide, temps restant en grand.
+  function renderTimer(card, b, d) {
+    const src = `${b.text} ${b.title}`;
+    const m = src.match(/(\d+(?:[.,]\d+)?)\s*(h|min|mn|m\b|minutes?|s\b|sec|secondes?)/i);
+    let secs = 300;
+    if (m) {
+      const n = parseFloat(m[1].replace(",", "."));
+      const u = m[2].toLowerCase();
+      secs = u.startsWith("h") ? n * 3600 : u.startsWith("s") ? n : n * 60;
+    }
+    secs = Math.max(5, Math.min(3 * 3600, Math.round(secs)));
+    card.innerHTML = `<div class="label">⏱ ${esc(b.title || LABELS.timer)}</div>
+      <div class="timer"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="ring" cx="60" cy="60" r="52" pathLength="1"/></svg>
+      <div class="clock">--:--</div></div><p class="timer-msg"></p>`;
+    const ring = card.querySelector(".ring"), clock = card.querySelector(".clock"), msg = card.querySelector(".timer-msg");
+    const end = Date.now() + secs * 1000 + d * 1000;
+    clearInterval(card._timer);
+    const tick = () => {
+      if (!card.isConnected) { clearInterval(card._timer); return; }
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      clock.textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+      ring.style.strokeDashoffset = String(1 - left / secs);
+      card.classList.toggle("last", left <= 10 && left > 0);
+      if (!left) {
+        clearInterval(card._timer);
+        card.classList.add("done");
+        msg.textContent = "Temps écoulé !";
+      }
+    };
+    tick();
+    card._timer = setInterval(tick, 250);
+  }
+
   function fill(card, b, d) {
     const label = b.kind === "list" ? (b.title || "") : LABELS[b.kind];
     const labelHTML = label ? `<div class="label">${esc(label)}</div>` : "";
@@ -251,6 +302,10 @@
         return renderImage(card, b, d);
       case "diagram":
         return renderDiagram(card, b, d);
+      case "graph":
+        return renderGraph(card, b, d);
+      case "timer":
+        return renderTimer(card, b, d);
       case "definition":
       case "key_point":
       case "example":
@@ -355,7 +410,7 @@
     if (page.layout === "focus" || page.layout === "schema") {
       const want = page.layout === "schema" ? ["diagram", ...HERO_KINDS] : HERO_KINDS;
       for (const k of want) {
-        hero = [...page.blocks.values()].find((b) => b.data.kind === k);
+        hero = [...page.blocks.values()].find((b) => b.data.kind === k && !b.el.classList.contains("art"));
         if (hero) break;
       }
     }
@@ -382,6 +437,15 @@
     });
   }
 
+  // Le contenu dépasse-t-il la zone visible (au-dessus de la barre du bas) ?
+  function overflows(el) {
+    const g = el.querySelector(".grid");
+    const pb = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+    let bottom = 0;
+    for (const c of g.children) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+    return g.offsetTop + bottom > el.clientHeight - pb + 2 || el.scrollHeight > el.clientHeight + 2;
+  }
+
   function fit(page) {
     const el = page.el;
     markHero(page);
@@ -390,7 +454,7 @@
     let f = 1;
     el.style.setProperty("--fit", f);
     masonry(page);
-    while (el.scrollHeight > el.clientHeight + 2 && f > 0.5) {
+    while (overflows(el) && f > 0.5) {
       f -= 0.05;
       el.style.setProperty("--fit", f.toFixed(2));
       fitFormulas(page);

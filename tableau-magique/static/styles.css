@@ -398,6 +398,7 @@ body.idle .dock:hover { opacity: 1; }
   position: fixed; left: 50%; bottom: 5.4rem; transform: translate(-50%, 1rem); z-index: 6; opacity: 0; pointer-events: none;
   width: min(760px, calc(100vw - 2rem)); transition: all .4s var(--ease-out);
 }
+body.typing .page { padding-bottom: 10.2rem; }
 .type-box.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .type-box input {
   width: 100%; padding: 1em 1.3em; border-radius: 99px; border: 1px solid var(--card-edge); outline: none;
@@ -537,7 +538,47 @@ body.mode-jour.bg-aurore { --blob-opacity: .42; }
 .page[data-layout="schema"] .card { --span: 4; }
 .page[data-layout="schema"] .card.hero { --span: 12; font-size: 1.18em; padding: 1.4em 1.6em 1.6em; }
 .page[data-layout="schema"] .card.hero .node { padding: 1.4em 1em 1.2em; }
-.card.hero { transition: font-size .6s var(--ease-out); }
+.card.hero { transition: font-size .6s var(--ease-out); order: -1; }
+
+/* Les images ne mangent jamais tout l'écran ; une illustration de secours reste discrète. */
+.img-frame { max-height: 44vh; }
+.card.art .img-frame { aspect-ratio: 16 / 7; max-height: 26vh; }
+.card.art .img-art i { font-size: 3em; }
+.card.art .img-art span { font-size: 1.5em; }
+
+/* ---------- Courbe ---------- */
+.k-graph { --span: 6; --c: var(--a1); }
+.plot-box { margin: .3em 0 .2em; }
+.plot { width: 100%; height: auto; max-height: 52vh; display: block; overflow: visible; }
+.plot .g line { stroke: color-mix(in oklab, var(--ink) 8%, transparent); stroke-width: 1; }
+.plot .axes line { stroke: color-mix(in oklab, var(--ink) 55%, transparent); stroke-width: 1.6; }
+.plot .axes path { fill: color-mix(in oklab, var(--ink) 55%, transparent); }
+.plot .lbl text { fill: var(--muted); font: 500 13px var(--sans); }
+.plot .curve {
+  fill: none; stroke: var(--c); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-curve 1.8s var(--ease-out) var(--t, .3s) forwards;
+  filter: drop-shadow(0 .3em .5em color-mix(in oklab, var(--c) 35%, transparent));
+}
+.mode-jour .plot .curve { stroke: var(--accent-ink); }
+@keyframes draw-curve { to { stroke-dashoffset: 0; } }
+.k-graph p { color: var(--muted); }
+
+/* ---------- Minuteur ---------- */
+.k-timer { --span: 4; --c: var(--a3); --c-ink: var(--accent3-ink); }
+.timer { position: relative; width: min(100%, 12em); margin: .4em auto .2em; aspect-ratio: 1; }
+.timer svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.timer circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.timer .track { stroke: color-mix(in oklab, var(--ink) 10%, transparent); }
+.timer .ring { stroke: var(--c); stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .3s linear; }
+.clock { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 2.6em; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.k-timer.last .clock { color: #e5484d; animation: beat 1s ease-in-out infinite; }
+.k-timer.done .ring { stroke: #e5484d; }
+.k-timer.done { animation: card-in 1s var(--ease-out) both, ring-out 1s ease 3; }
+@keyframes beat { 50% { transform: scale(1.08); } }
+@keyframes ring-out { 50% { box-shadow: var(--shadow), 0 0 0 .5em color-mix(in oklab, #e5484d 35%, transparent); } }
+.timer-msg { text-align: center; font-family: var(--hand); font-size: 1.6em !important; color: #e5484d !important; min-height: 1em; }
+.page[data-layout="focus"] .card.hero.k-graph, .page[data-layout="focus"] .card.hero.k-timer { --span: 7; }
+.page[data-layout="focus"] .card.hero.k-timer .timer { width: min(100%, 18em); }
 
 @media (max-width: 800px) {
   .flow { flex-direction: column; }

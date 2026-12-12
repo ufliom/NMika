@@ -2,10 +2,33 @@
 (function () {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  function create({ onInterim, onFinal, onError, onLevel }) {
+  function create({ onInterim, onFinal, onError, onLevel, onStopped, dictation }) {
     let rec = null;
     let active = false;
     let audio = null;
+    let dict = null; // dictée de Claude (page publiée comme artifact)
+    let wired = false;
+
+    // Page Claude : le micro du navigateur est bloqué, on passe par la dictée de Claude.
+    function startDictation(d) {
+      dict = d;
+      active = true;
+      if (!wired) {
+        wired = true;
+        d.onPartial(({ text }) => { if (active) onInterim(text || ""); });
+        d.onFinal(({ text }) => { if (active && text) onFinal(text.trim()); });
+        d.onState(({ state }) => {
+          if (state === "idle" && active) { active = false; onInterim(""); onStopped && onStopped(); }
+        });
+      }
+      d.start().catch((e) => {
+        active = false;
+        onError(e && e.code === "not_granted"
+          ? "Micro refusé : tu peux taper ton cours avec le bouton clavier."
+          : "La dictée n'a pas démarré. Réessaie, ou tape ton cours au clavier.");
+      });
+      return true;
+    }
 
     async function startLevel() {
       try {
@@ -37,6 +60,12 @@
     }
 
     function start() {
+      if (dictation) {
+        const d = dictation();
+        if (d) return startDictation(d);
+        onError("La dictée n'est pas disponible ici (il faut Chrome ou Edge). Utilise le bouton clavier.");
+        return false;
+      }
       if (!Recognition) {
         onError("Ce navigateur ne sait pas écouter. Utilise Chrome ou Edge, ou tape ton texte avec le bouton clavier.");
         return false;
@@ -72,6 +101,7 @@
 
     function stop() {
       active = false;
+      if (dict) { dict.stop().catch(() => {}); onInterim(""); return; }
       if (rec) { rec.onend = null; try { rec.stop(); } catch (e) {} }
       stopLevel();
       onInterim("");

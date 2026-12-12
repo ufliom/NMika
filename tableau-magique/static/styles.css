@@ -114,6 +114,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .subject-chip.on { opacity: 1; transform: none; }
 .topbar .spacer { flex: 1; }
+claude-share { --claude-color: var(--ink); --claude-background: color-mix(in oklab, var(--ink) 10%, transparent); --claude-radius: 99px; --claude-font-family: var(--sans); }
 .page-count { color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .08em; }
 
 /* ---------- Scène et pages ---------- */
@@ -455,6 +456,15 @@ body.welcoming .stage, body.welcoming .dock, body.welcoming .subject-chip, body.
   .page { padding: 4.2rem 1.1rem 6.4rem; overflow-y: auto; }
   .timeline { grid-auto-flow: row; }
   .nav .dotnav { display: none; }
+}
+@media (max-width: 600px) {
+  .dock { gap: .15rem; padding: .4rem; width: calc(100vw - 1rem); bottom: .5rem; font-size: 14px; }
+  .dock .caption, #fsBtn { display: none; }
+  .dock .nav { margin-left: auto; }
+  .tool { min-width: 2.6em; padding: 0; }
+  .thinking span { display: none; }
+  .type-box { bottom: 4.6rem; }
+  .topbar { padding: 1rem 1.1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

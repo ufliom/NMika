@@ -11,6 +11,9 @@
   const SEND_PAUSE = 4500; // …ou après une pause du prof (ms)
 
   let aiReady = false;
+  const NO_AI = TMAI.inArtifact
+    ? "L'IA de Claude n'est pas disponible ici : le tableau ne pourra pas se remplir. Essaie la démo."
+    : "Aucune clé Claude détectée côté serveur : le tableau ne pourra pas se remplir. Essaie la démo, ou lis le README.";
   let mode = "idle"; // idle | live | demo
   let pending = "";
   let pauseTimer = 0;
@@ -53,6 +56,18 @@
 
   function hideWelcome() { ui.welcome.classList.add("gone"); document.body.classList.remove("welcoming"); }
 
+  // Après la démo, le premier vrai cours repart d'un tableau vierge.
+  let boardFromDemo = false;
+  function ownCourse() {
+    if (mode === "demo") stopDemo();
+    if (boardFromDemo) {
+      boardFromDemo = false;
+      TMBoard.reset();
+      finalText = "";
+      caption("");
+    }
+  }
+
   /* ---------- Envoi à l'IA ---------- */
 
   const wordCount = (s) => (s.trim() ? s.trim().split(/\s+/).length : 0);
@@ -79,18 +94,11 @@
     thinking(true);
     try {
       const meta = TMBoard.meta();
-      const r = await fetch("/api/board", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          speech, context, board: TMBoard.snapshot(),
-          page_title: page.title, page_index: TMBoard.current(),
-          subject: meta.subject, theme: meta.theme,
-        }),
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || `Erreur ${r.status}`);
-      TMBoard.apply(data);
+      TMBoard.apply(await TMAI.ask({
+        speech, context, board: TMBoard.snapshot(),
+        page_title: page.title, page_index: TMBoard.current(),
+        subject: meta.subject, theme: meta.theme,
+      }));
     } catch (e) {
       toast("L'IA n'a pas pu répondre : " + e.message);
     } finally {
@@ -107,6 +115,8 @@
     onFinal,
     onError: (m) => { toast(m); setMic(false); },
     onLevel: (v) => ui.mic.style.setProperty("--level", v.toFixed(3)),
+    onStopped: () => { setMic(false); if (mode === "live") mode = "idle"; flush(); },
+    dictation: TMAI.inArtifact ? TMAI.dictation : null,
   });
 
   function setMic(on) {
@@ -116,8 +126,8 @@
   }
 
   function startLive() {
-    if (mode === "demo") stopDemo();
-    if (!aiReady) toast("Aucune clé Claude détectée côté serveur : le tableau ne pourra pas se remplir. Essaie la démo, ou lis le README.", "error", 9000);
+    ownCourse();
+    if (!aiReady) toast(NO_AI, "error", 9000);
     hideWelcome();
     mode = "live";
     if (speech.start()) {
@@ -141,6 +151,7 @@
     TMBoard.reset();
     refreshNav();
     mode = "demo";
+    boardFromDemo = true;
     demoStop = false;
     finalText = "";
     let said = "";
@@ -179,12 +190,12 @@
   };
   $("typeStartBtn").onclick = () => {
     if (mode === "demo") stopDemo();
-    if (!aiReady) toast("Aucune clé Claude détectée côté serveur : le tableau ne pourra pas se remplir. Lis le README.", "error", 9000);
+    if (!aiReady) toast(NO_AI, "error", 9000);
     $("typeBtn").click();
   };
   ui.typeInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && ui.typeInput.value.trim()) {
-      if (mode === "demo") stopDemo();
+      ownCourse();
       onFinal(ui.typeInput.value.trim());
       ui.typeInput.value = "";
       flush();
@@ -211,9 +222,13 @@
 
   TMBoard.init($("stage"), refreshNav);
 
-  fetch("/api/status").then((r) => r.json()).then((s) => {
-    aiReady = !!s.ai;
-    ui.aiStatus.textContent = aiReady ? `IA connectée (${s.model})` : "Clé Claude introuvable : seule la démo fonctionne";
+  if (TMAI.inArtifact) {
+    document.body.classList.add("in-artifact");
+    $("exportBtn").hidden = true; // l'impression est bloquée dans une page Claude
+  }
+  TMAI.status().then((s) => {
+    aiReady = s.ai;
+    ui.aiStatus.textContent = s.label;
     ui.aiStatus.classList.add(aiReady ? "ok" : "ko");
   }).catch(() => {
     ui.aiStatus.textContent = "Serveur non lancé : seule la démo fonctionne (lance python3 server.py)";

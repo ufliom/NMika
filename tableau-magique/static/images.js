@@ -50,7 +50,8 @@
 
   async function find(query) {
     query = (query || "").trim();
-    if (!query) return null;
+    // Une page Claude (artifact) ne peut pas charger d'images extérieures : illustration de secours.
+    if (!query || (window.TMAI && window.TMAI.inArtifact)) return null;
     if (cache.has(query)) return cache.get(query);
     const job = (async () => {
       for (const attempt of [() => fromWikipedia("fr", query), () => fromWikipedia("en", query), () => fromCommons(query)]) {

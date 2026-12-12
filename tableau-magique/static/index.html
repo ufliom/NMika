@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tableau magique</title>
   <meta name="description" content="Le professeur parle, le tableau s'écrit tout seul.">
+  <meta name="claude:search" content="Tableau de cours qui se construit tout seul pendant que le professeur parle : l'IA transforme la parole en titres, définitions, formules, chiffres clés, frises et illustrations animés, page après page. Fond sombre animé, cartes de verre, titres en serif et annotations manuscrites. Une sorte de tableau blanc interactif ou de diaporama automatique pour la classe.">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -18,6 +19,7 @@
     <div class="brand"><span class="brand-mark">t</span><span>Tableau <em>magique</em></span></div>
     <span class="subject-chip" id="subject"></span>
     <span class="spacer"></span>
+    <claude-share></claude-share>
     <span class="page-count" id="pageCount"></span>
   </header>
 
@@ -71,6 +73,7 @@
   </section>
 
   <script src="vendor/katex/katex.min.js" defer></script>
+  <script src="ai.js" defer></script>
   <script src="images.js" defer></script>
   <script src="board.js" defer></script>
   <script src="speech.js" defer></script>

@@ -100,38 +100,73 @@ class TestAskClaude(unittest.TestCase):
         self.assertEqual(server.ask_claude({"speech": "x"})["operations"], [])
 
 
+FAKE_CLAUDE = r"""
+import json, sys
+log = open(LOG, "a")
+log.write(json.dumps({"argv": sys.argv[1:]}) + "\n")
+for line in sys.stdin:
+    msg = json.loads(line)
+    log.write(json.dumps({"stdin": msg["message"]["content"]}) + "\n"); log.flush()
+    out = json.dumps(REPONSE)
+    for i in range(0, len(out), 40):
+        ev = {"type": "stream_event", "event": {"type": "content_block_delta",
+              "delta": {"type": "input_json_delta", "partial_json": out[i:i + 40]}}}
+        print(json.dumps(ev), flush=True)
+    print(json.dumps({"type": "result", "is_error": False, "result": "", "structured_output": REPONSE}), flush=True)
+"""
+
+
+@unittest.skipIf(sys.platform.startswith("win"), "faux script avec shebang")
 class TestAbonnement(unittest.TestCase):
-    """Chemin « abonnement » : on remplace la commande `claude` par un faux script."""
+    """Chemin « abonnement » : on remplace la commande `claude` par un faux script qui parle stream-json."""
 
     def setUp(self):
         import tempfile
 
         self.dir = tempfile.mkdtemp()
-        self.log = Path(self.dir) / "args.json"
+        self.log = Path(self.dir) / "log.jsonl"
         fake = Path(self.dir) / "claude"
         fake.write_text(
-            "#!" + sys.executable + "\n"
-            "import json, sys\n"
-            f"open({str(self.log)!r}, 'w').write(json.dumps({{'argv': sys.argv[1:], 'stdin': sys.stdin.read()}}))\n"
-            f"print(json.dumps({{'type': 'result', 'is_error': False, 'result': '', 'structured_output': {REPONSE!r}}}))\n",
+            "#!" + sys.executable + "\n" + f"LOG = {str(self.log)!r}\nREPONSE = {REPONSE!r}\n" + FAKE_CLAUDE,
             encoding="utf-8",
         )
         fake.chmod(0o755)
         self.old = (server.BACKEND, server.CLAUDE_BIN)
         server.BACKEND, server.CLAUDE_BIN = "abonnement", str(fake)
+        server.SESSION.close()
 
     def tearDown(self):
+        server.SESSION.close()
         server.BACKEND, server.CLAUDE_BIN = self.old
 
-    @unittest.skipIf(sys.platform.startswith("win"), "faux script shebang")
-    def test_passe_par_claude_code(self):
-        out = server.ask_claude({"speech": "a carré plus b carré égale c carré"})
-        self.assertEqual(out["page_title"], "Le théorème de Pythagore")
-        sent = json.loads(self.log.read_text())
-        self.assertIn("--json-schema", sent["argv"])
-        self.assertEqual(sent["argv"][sent["argv"].index("--tools") + 1], "")
-        self.assertIn("a carré plus b carré", sent["stdin"])
+    def entries(self):
+        return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def test_flux_et_processus_garde_ouvert(self):
+        events = list(server.stream_board({"speech": "a carré plus b carré égale c carré"}))
+        morceaux = "".join(v for k, v in events if k == "d")
+        self.assertEqual(json.loads(morceaux)["page_title"], "Le théorème de Pythagore")
+        self.assertEqual(events[-1][0], "done")
+        self.assertEqual(events[-1][1]["layout"], "focus")
+        # Deuxième phrase : même processus (un seul lancement dans le journal).
+        out = server.ask_claude({"speech": "et maintenant un exemple"})
+        self.assertEqual(out["subject"], "Maths")
+        log = self.entries()
+        launches = [e for e in log if "argv" in e]
+        self.assertEqual(len(launches), 1)
+        argv = launches[0]["argv"]
+        self.assertIn("--json-schema", argv)
+        self.assertIn("stream-json", argv)
+        self.assertEqual(argv[argv.index("--tools") + 1], "")
+        self.assertIn("a carré plus b carré", log[1]["stdin"])
         self.assertTrue(server.has_credentials())
+
+    def test_relance_si_le_processus_meurt(self):
+        list(server.stream_board({"speech": "première phrase du cours"}))
+        server.SESSION.proc[0].kill()
+        server.SESSION.proc[0].wait()
+        out = dict(server.stream_board({"speech": "deuxième phrase du cours"}))
+        self.assertEqual(out["done"]["subject"], "Maths")
 
 
 class TestHttp(unittest.TestCase):
@@ -156,6 +191,13 @@ class TestHttp(unittest.TestCase):
     def test_board(self):
         out = self.post({"speech": "Aujourd'hui, le théorème de Pythagore", "board": []})
         self.assertEqual(out["subject"], "Maths")
+
+    def test_flux(self):
+        req = urllib.request.Request(self.base + "/api/board/stream", data=json.dumps({"speech": "Pythagore"}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req) as r:
+            lines = [json.loads(line) for line in r.read().decode().splitlines() if line.strip()]
+        self.assertEqual(lines[-1]["done"]["subject"], "Maths")
 
     def test_parole_vide(self):
         self.assertEqual(self.post({"speech": "  "})["operations"], [])

@@ -485,7 +485,11 @@
     [...page.blocks.keys()].forEach((id) => remove(page, id));
   }
 
-  function apply(resp) {
+  // Réponse en direct : begin() applique l'en-tête (page, titre, mise en page, apparence),
+  // puis addOp() pose chaque bloc dès qu'il arrive.
+  let live = null;
+
+  function begin(resp) {
     if (!resp) return;
     let page = cur();
 
@@ -505,21 +509,38 @@
       page = addPage();
       go(state.pages.length - 1);
       fresh = true;
-      base = 1.1; // les blocs arrivent après le titre
+      base = 0.8; // le titre arrive d'abord, puis les blocs
     }
     setLayout(page, resp.layout);
     const titled = setTitle(page, resp.page_title, resp.page_subtitle);
     if (fresh && titled) requestAnimationFrame(() => requestAnimationFrame(() => introTitle(page)));
+    live = { page, base, t0: performance.now(), order: 0 };
+    scheduleLayout();
+    state.onChange();
+  }
 
-    let order = 0;
-    for (const op of resp.operations || []) {
-      if (op.op === "remove") remove(page, op.id);
-      else upsert(page, op, base + 0.22 * order++);
+  function addOp(op, delay) {
+    if (!live || !op) return;
+    const { page } = live;
+    if (op.op === "remove") remove(page, op.id);
+    else {
+      // Pendant l'intro du titre on attend un peu ; ensuite, le bloc apparaît tout de suite.
+      const wait = delay ?? Math.max(0, live.base - (performance.now() - live.t0) / 1000) + 0.08 * Math.min(live.order, 3);
+      live.order++;
+      upsert(page, op, wait);
     }
     scheduleLayout();
     setTimeout(scheduleLayout, 400);
     setTimeout(scheduleLayout, 1600);
     state.onChange();
+  }
+
+  function apply(resp) {
+    if (!resp) return;
+    begin(resp);
+    const base = live.base;
+    let order = 0;
+    for (const op of resp.operations || []) addOp(op, op.op === "remove" ? 0 : base + 0.22 * order++);
   }
 
   function snapshot() {
@@ -550,7 +571,7 @@
   }
 
   window.TMBoard = {
-    init, apply, snapshot, reset, go,
+    init, apply, begin, addOp, snapshot, reset, go,
     next: () => go(state.current + 1),
     prev: () => go(state.current - 1),
     current: () => state.current,

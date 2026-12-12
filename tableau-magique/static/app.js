@@ -7,8 +7,8 @@
     typeInput: $("typeInput"), aiStatus: $("aiStatus"),
   };
 
-  const SEND_WORDS = 14;   // on envoie dès qu'on a ~14 mots…
-  const SEND_PAUSE = 2500; // …ou après une courte pause du prof (ms)
+  const SEND_WORDS = 9;    // on envoie dès qu'on a ~9 mots…
+  const SEND_PAUSE = 900;  // …ou dès que le prof marque une petite pause (ms)
 
   let aiReady = false;
   const NO_AI = TMAI.inArtifact
@@ -94,11 +94,15 @@
     thinking(true);
     try {
       const meta = TMBoard.meta();
-      TMBoard.apply(await TMAI.ask({
+      // Le tableau se construit pendant que l'IA écrit sa réponse (pas d'attente de la fin).
+      await TMAI.ask({
         speech, context, board: TMBoard.snapshot(), plan: TMBoard.plan(),
         page_title: page.title, page_index: TMBoard.current(), layout: page.layout,
         subject: meta.subject, theme: meta.theme,
-      }));
+      }, {
+        meta: (head) => TMBoard.begin(head),
+        op: (op) => { thinking(false); TMBoard.addOp(op); },
+      });
     } catch (e) {
       toast("L'IA n'a pas pu répondre : " + e.message);
     } finally {

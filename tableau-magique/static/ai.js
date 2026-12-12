@@ -92,22 +92,129 @@ Tous les champs sont obligatoires (chaînes vides ou listes vides quand ils ne s
 
 IMPORTANT : sur cet écran, les images ne peuvent pas s'afficher. N'utilise JAMAIS le type "image" : montre plutôt un graph, un diagram, une formula ou un fact.`;
 
-  async function ask(payload) {
+  /* Lecture d'une réponse JSON *pendant* qu'elle s'écrit : dès que l'en-tête (titre, page, mise en page…)
+     est complet on l'annonce, puis chaque bloc dès que son objet se ferme. On relit tout le texte reçu à
+     chaque fois (quelques Ko : c'est instantané) et on ne signale que les nouveautés. */
+  function streamReader(onMeta, onOp) {
+    let metaSent = false, opsSent = 0, waiting = [];
+    const sendOp = (op) => {
+      const clean1 = sanitize({ operations: [op] }).operations[0];
+      if (clean1) onOp(clean1);
+    };
+    const sendMeta = (m) => {
+      if (metaSent) return;
+      metaSent = true;
+      const { operations, ...head } = m || {};
+      onMeta(sanitize(head));
+      waiting.forEach(sendOp);
+      waiting = [];
+    };
+    function scan(text) {
+      const begin = text.indexOf("{");
+      if (begin < 0) return { ops: [] };
+      let depth = 0, inStr = false, esc = false, opStart = -1, inOps = false, head = null, whole = null;
+      const ops = [];
+      for (let i = begin; i < text.length; i++) {
+        const c = text[i];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (c === "\\") esc = true;
+          else if (c === '"') inStr = false;
+          continue;
+        }
+        if (c === '"') inStr = true;
+        else if (c === "{") { depth++; if (inOps && depth === 3) opStart = i; }
+        else if (c === "[") {
+          depth++;
+          if (depth === 2) {
+            inOps = true;
+            const key = text.lastIndexOf('"operations"', i);
+            if (key > begin) {
+              try { head = JSON.parse(text.slice(begin, key).trimEnd().replace(/,$/, "") + "}"); } catch (e) { head = null; }
+            }
+          }
+        } else if (c === "]") { depth--; if (depth === 1) inOps = false; }
+        else if (c === "}") {
+          depth--;
+          if (inOps && depth === 2 && opStart >= 0) {
+            try { ops.push(JSON.parse(text.slice(opStart, i + 1))); } catch (e) { /* bloc incomplet */ }
+            opStart = -1;
+          } else if (depth === 0) {
+            try { whole = JSON.parse(text.slice(begin, i + 1)); } catch (e) { whole = null; }
+            break;
+          }
+        }
+      }
+      return { head, ops, whole };
+    }
+    return {
+      update(text) {
+        const { head, ops, whole } = scan(text || "");
+        // L'en-tête n'est fiable que s'il contient la décision de page (sinon on attend la fin).
+        if (!metaSent && head && "new_page" in head) sendMeta(head);
+        if (!metaSent && whole) sendMeta(whole);
+        for (; opsSent < ops.length; opsSent++) {
+          if (metaSent) sendOp(ops[opsSent]); else waiting.push(ops[opsSent]);
+        }
+      },
+      // Fin de réponse : on rattrape tout ce que la lecture au fil de l'eau aurait raté.
+      finish(full) {
+        full = full && typeof full === "object" ? full : {};
+        sendMeta(full);
+        const all = Array.isArray(full.operations) ? full.operations : [];
+        for (; opsSent < all.length; opsSent++) sendOp(all[opsSent]);
+      },
+    };
+  }
+
+  // Demande au modèle. `on.meta(enTête)` et `on.op(bloc)` sont appelés au fur et à mesure.
+  async function ask(payload, on = {}) {
+    const reader = streamReader(on.meta || (() => {}), on.op || (() => {}));
     if (!inArtifact) {
-      const r = await fetch("/api/board", {
+      const r = await fetch("/api/board/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || `Erreur ${r.status}`);
-      return sanitize(data);
+      if (!r.ok || !r.body) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error(data.error || `Erreur ${r.status}`);
+      }
+      const dec = new TextDecoder();
+      const rd = r.body.getReader();
+      let text = "", rest = "", final = null;
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        rest += dec.decode(value, { stream: true });
+        let nl;
+        while ((nl = rest.indexOf("\n")) >= 0) {
+          const line = rest.slice(0, nl).trim();
+          rest = rest.slice(nl + 1);
+          if (!line) continue;
+          const msg = JSON.parse(line);
+          if (msg.d) { text += msg.d; reader.update(text); }
+          else if (msg.error) throw new Error(msg.error);
+          else if (msg.done) final = msg.done;
+        }
+      }
+      if (!final) throw new Error("réponse coupée");
+      reader.finish(final);
+      return sanitize(final);
     }
     await ready;
     if (!caps.sample) throw new Error("l'IA de Claude n'est pas disponible sur cette page.");
     const prompt = `${await getSystem()}\n${FORMAT}\n\n${userMessage(payload)}`;
     try {
-      return sanitize(await caps.sample.json(prompt, { modelTier: "default", cache: false }));
+      const res = await caps.sample(prompt, {
+        modelTier: "default", cache: false,
+        onText: ({ text }) => reader.update(text),
+      });
+      const text = (res && res.text) || "";
+      const a = text.indexOf("{"), b = text.lastIndexOf("}");
+      const full = JSON.parse(text.slice(a, b + 1));
+      reader.finish(full);
+      return sanitize(full);
     } catch (e) {
       if (e && e.code === "rate_limited") throw new Error("trop de demandes d'un coup, on réessaie dans un instant.");
       if (e && e.code === "not_granted") throw new Error("accès à Claude refusé pour cette page.");
@@ -124,5 +231,5 @@ IMPORTANT : sur cet écran, les images ne peuvent pas s'afficher. N'utilise JAMA
     return { ai: !!s.ai, label: s.ai ? `IA connectée (${s.model})` : "Clé Claude introuvable : seule la démo fonctionne" };
   }
 
-  window.TMAI = { inArtifact, ask, status, ready, dictation: () => caps.dictation };
+  window.TMAI = { inArtifact, ask, status, ready, streamReader, dictation: () => caps.dictation };
 })();

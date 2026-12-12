@@ -20,7 +20,8 @@ Quand le prof passe à une autre partie, le tableau change tout seul de diaposit
    dans le navigateur (prends Chrome ou Edge pour la reconnaissance vocale).
 
 Le serveur appelle la commande `claude` (sans outils, sans mémoire) : les requêtes comptent sur ton abonnement.
-Par défaut il utilise **Sonnet**, rapide (environ 3 s par mise à jour) et plus léger pour ton quota.
+Par défaut il utilise **Sonnet**, et garde un seul `claude` ouvert pendant tout le cours : pas de démarrage à chaque
+phrase, et le tableau se construit pendant que l'IA écrit (titre en ~1 s, premiers blocs en ~2 s).
 Sur ton ordinateur, les **images** sont cherchées sur Wikipédia / Wikimedia Commons.
 
 ### Avec une clé API

@@ -14,7 +14,9 @@ import os
 import shutil
 import subprocess
 import sys
+import queue
 import tempfile
+import threading
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -195,47 +197,176 @@ def get_client():
 _prompt_file = None
 
 
-def ask_claude_code(payload: dict) -> dict:
-    """Demande à Claude via la commande `claude` (ton abonnement), sans outils ni mémoire."""
+def _prompt_path() -> str:
     global _prompt_file
     if _prompt_file is None or not Path(_prompt_file).exists():
         fd, _prompt_file = tempfile.mkstemp(prefix="tableau-prompt-", suffix=".txt")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(SYSTEM_PROMPT)
-    cmd = [
-        CLAUDE_BIN, "-p",
-        "--output-format", "json",
-        "--json-schema", json.dumps(RESPONSE_SCHEMA, ensure_ascii=True, separators=(",", ":")),
-        "--system-prompt-file", _prompt_file,
-        "--tools", "",
-        "--no-session-persistence",
-        "--strict-mcp-config",
-        "--setting-sources", "",
-        "--model", MODEL,
-        "--effort", EFFORT,
-    ]
-    proc = subprocess.run(
-        cmd, input=build_user_message(payload), capture_output=True, text=True,
-        encoding="utf-8", timeout=120, cwd=tempfile.gettempdir(),
-    )
-    try:
-        out = json.loads(proc.stdout)
-    except ValueError:
-        detail = (proc.stderr or proc.stdout or "pas de réponse").strip().splitlines()
-        raise RuntimeError("Claude Code : " + (detail[-1] if detail else "erreur")[:240]) from None
-    if out.get("is_error"):
-        raise RuntimeError("Claude Code : " + str(out.get("result") or out.get("subtype"))[:240])
-    data = out.get("structured_output")
-    if not isinstance(data, dict):
-        text = str(out.get("result") or "").strip()
-        start, end = text.find("{"), text.rfind("}")
-        data = json.loads(text[start:end + 1]) if start >= 0 else {"operations": []}
-    return sanitize(data)
+    return _prompt_file
+
+
+class ClaudeCodeSession:
+    """Un seul `claude` lancé en continu (pas de démarrage à chaque phrase), qui répond au fil de l'eau.
+
+    On lui envoie chaque phrase comme un nouveau message ; il renvoie des événements JSON ligne par ligne.
+    Les morceaux de la réponse (input_json_delta) partent tout de suite vers le navigateur.
+    Toutes les MAX_TURNS phrases, on repart d'un processus neuf pour que l'historique ne s'allonge pas.
+    """
+
+    MAX_TURNS = 20
+    TIMEOUT = 90
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = None  # (Popen, file d'attente des lignes)
+        self.turns = 0
+        self.unfinished = 0  # réponses abandonnées à vider avant la suivante
+
+    def _spawn(self):
+        cmd = [
+            CLAUDE_BIN, "-p",
+            "--input-format", "stream-json",
+            "--output-format", "stream-json",
+            "--verbose",
+            "--include-partial-messages",
+            "--json-schema", json.dumps(RESPONSE_SCHEMA, ensure_ascii=True, separators=(",", ":")),
+            "--system-prompt-file", _prompt_path(),
+            "--tools", "",
+            "--no-session-persistence",
+            "--strict-mcp-config",
+            "--setting-sources", "",
+            "--model", MODEL,
+            "--effort", EFFORT,
+        ]
+        proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", bufsize=1, cwd=tempfile.gettempdir(),
+        )
+        lines = queue.Queue()
+
+        def pump():
+            try:
+                for line in proc.stdout:
+                    lines.put(line)
+            finally:
+                lines.put(None)
+
+        threading.Thread(target=pump, daemon=True).start()
+        self.proc = (proc, lines)
+        self.turns = 0
+        self.unfinished = 0
+
+    def _alive(self) -> bool:
+        return self.proc is not None and self.proc[0].poll() is None
+
+    def close(self):
+        if self.proc is not None:
+            try:
+                self.proc[0].kill()
+            except OSError:
+                pass
+        self.proc = None
+
+    def warm(self):
+        """Lance `claude` à l'avance, pour que la première phrase soit aussi rapide que les autres."""
+        with self.lock:
+            if not self._alive():
+                self._spawn()
+
+    def _next(self, lines):
+        try:
+            line = lines.get(timeout=self.TIMEOUT)
+        except queue.Empty:
+            self.close()
+            raise RuntimeError("Claude Code ne répond plus") from None
+        if line is None:
+            return None
+        try:
+            return json.loads(line)
+        except ValueError:
+            return {}
+
+    def stream(self, payload: dict):
+        """Génère ("d", morceau de JSON) au fil de l'eau, puis ("done", réponse nettoyée)."""
+        message = json.dumps(
+            {"type": "user", "message": {"role": "user", "content": build_user_message(payload)}},
+            ensure_ascii=False,
+        )
+        with self.lock:
+            for _attempt in range(2):
+                if not self._alive():
+                    self._spawn()
+                proc, lines = self.proc
+                # Une réponse précédente a été abandonnée (navigateur fermé) : on la laisse finir.
+                while self.unfinished:
+                    ev = self._next(lines)
+                    if ev is None:
+                        break
+                    if ev.get("type") == "result":
+                        self.unfinished -= 1
+                if not self._alive():
+                    self.close()
+                    continue
+                try:
+                    proc.stdin.write(message + "\n")
+                    proc.stdin.flush()
+                except OSError:
+                    self.close()
+                    continue
+                self.unfinished += 1
+                started = False
+                while True:
+                    ev = self._next(lines)
+                    if ev is None:
+                        break
+                    kind = ev.get("type")
+                    if kind == "stream_event":
+                        delta = (ev.get("event") or {}).get("delta") or {}
+                        if delta.get("type") == "input_json_delta" and delta.get("partial_json"):
+                            started = True
+                            yield "d", delta["partial_json"]
+                    elif kind == "result":
+                        self.unfinished -= 1
+                        self.turns += 1
+                        if ev.get("is_error"):
+                            raise RuntimeError("Claude Code : " + str(ev.get("result") or ev.get("subtype"))[:240])
+                        data = ev.get("structured_output")
+                        if not isinstance(data, dict):
+                            text = str(ev.get("result") or "")
+                            a, b = text.find("{"), text.rfind("}")
+                            data = json.loads(text[a:b + 1]) if a >= 0 else {"operations": []}
+                        if self.turns >= self.MAX_TURNS:
+                            self.close()
+                            self._spawn()  # le suivant démarre déjà pendant qu'on affiche
+                        yield "done", sanitize(data)
+                        return
+                self.close()
+                if started:
+                    raise RuntimeError("Claude Code s'est arrêté en pleine réponse")
+            raise RuntimeError("Claude Code ne démarre pas : vérifie qu'il est installé et connecté (tape `claude`).")
+
+
+SESSION = ClaudeCodeSession()
+
+
+def stream_board(payload: dict):
+    """Réponse au fil de l'eau : ("d", morceau) … puis ("done", réponse complète)."""
+    if not _clean_str(payload.get("speech"), 10):
+        yield "done", sanitize({"operations": []})
+        return
+    if backend() == "abonnement":
+        yield from SESSION.stream(payload)
+    else:
+        yield "done", ask_claude(payload)
 
 
 def ask_claude(payload: dict) -> dict:
     if backend() == "abonnement":
-        return ask_claude_code(payload)
+        for kind, value in SESSION.stream(payload):
+            if kind == "done":
+                return value
+        raise RuntimeError("Claude Code n'a rien renvoyé")
     client = get_client()
     params = dict(
         model=MODEL,
@@ -287,8 +418,31 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(200, {"ai": has_credentials(), "model": MODEL})
         return super().do_GET()
 
+    def _stream(self, payload: dict):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+        def send(obj):
+            self.wfile.write((json.dumps(obj, ensure_ascii=False) + "\n").encode())
+            self.wfile.flush()
+
+        try:
+            for kind, value in stream_board(payload):
+                send({"d": value} if kind == "d" else {"done": value})
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:  # l'erreur s'affiche dans le tableau au lieu de planter le cours
+            name = type(exc).__name__
+            sys.stderr.write(f"[tableau] erreur Claude : {name}: {exc}\n")
+            try:
+                send({"error": f"{exc}"[:300]})
+            except OSError:
+                pass
+
     def do_POST(self):
-        if self.path != "/api/board":
+        if self.path not in ("/api/board", "/api/board/stream"):
             return self._json(404, {"error": "introuvable"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -297,6 +451,10 @@ class Handler(SimpleHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
         except (ValueError, UnicodeDecodeError):
             return self._json(400, {"error": "JSON invalide"})
+        if not isinstance(payload, dict):
+            return self._json(400, {"error": "JSON invalide"})
+        if self.path == "/api/board/stream":
+            return self._stream(payload)
         if not _clean_str(payload.get("speech"), 10):
             return self._json(200, sanitize({"operations": []}))
         try:
@@ -318,8 +476,9 @@ def main():
         print("⚠  Claude introuvable : seul le mode démo marchera.")
         print("   Installe Claude Code et connecte-toi une fois avec la commande `claude`,")
         print("   ou définis ANTHROPIC_API_KEY pour passer par l'API.")
+    if backend() == "abonnement" and CLAUDE_BIN:
+        threading.Thread(target=SESSION.warm, daemon=True).start()
     if os.environ.get("TABLEAU_NO_BROWSER") != "1":
-        import threading
         import webbrowser
 
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -327,6 +486,8 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nÀ bientôt !")
+    finally:
+        SESSION.close()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,2 @@
+Fraunces, Space Grotesk et Caveat sont distribuées sous SIL Open Font License 1.1 (https://openfontlicense.org).
+Fichiers issus des paquets @fontsource.

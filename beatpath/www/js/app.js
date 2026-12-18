@@ -18,6 +18,7 @@ function regenHearts() {
   const n = Math.floor((Date.now() - S.heartsAt) / HEART_MS);
   if (n > 0) { S.hearts = Math.min(MAX_HEARTS, S.hearts + n); S.heartsAt += n * HEART_MS; save(); }
 }
+const infHearts = () => S.infiniteHearts !== false; // activé par défaut
 function nextHeartIn() { return Math.max(0, HEART_MS - (Date.now() - S.heartsAt)); }
 function checkStreak() { if (S.lastDay && dayDiff(S.lastDay, today()) > 1) { S.streak = 0; save(); } }
 regenHearts(); checkStreak();
@@ -132,7 +133,7 @@ function topBar() {
     h('div.stats',
       h('div.stat.streak' + (S.lastDay === today() ? '.lit' : ''), '🔥', h('b', S.streak)),
       h('div.stat.xp', '⚡', h('b', S.xp)),
-      h('div.stat.hearts', { onclick: () => toast(S.hearts >= MAX_HEARTS ? 'Cœurs au max !' : `Prochain cœur dans ${Math.ceil(nextHeartIn() / 60000)} min`) }, '❤️', h('b', S.hearts))));
+      h('div.stat.hearts', { onclick: () => toast(infHearts() ? 'Cœurs infinis activés ♾️' : S.hearts >= MAX_HEARTS ? 'Cœurs au max !' : `Prochain cœur dans ${Math.ceil(nextHeartIn() / 60000)} min`) }, '❤️', h('b', infHearts() ? '∞' : S.hearts))));
 }
 function tabBar() {
   const t = (id, ic, label) => h('button.tab' + (tab === id ? '.on' : ''), { onclick: () => { tab = id; Sound.ui('tap'); go('home'); } }, h('span.ti', ic), label);
@@ -183,7 +184,7 @@ function lessonPopover(node, l, state, idx) {
   const pop = h('div.pop', { style: { '--uc': l.unit.color } },
     h('b', l.title), h('small', `${l.unit.title} · leçon ${l.unit.lessons.findIndex(x => x.id === l.id) + 1}/${l.unit.lessons.length}`));
   if (state === 'locked') pop.append(h('p', 'Termine les leçons précédentes pour débloquer celle-ci.'), h('button.btn.ghost', { disabled: true }, 'Verrouillée'));
-  else if (state === 'done') pop.append(h('button.btn.white', { onclick: () => startLesson(l, true) }, 'Réviser · +5 XP · +1 ❤️'));
+  else if (state === 'done') pop.append(h('button.btn.white', { onclick: () => startLesson(l, true) }, infHearts() ? 'Réviser · +5 XP' : 'Réviser · +5 XP · +1 ❤️'));
   else pop.append(h('button.btn.white', { onclick: () => startLesson(l, false) }, 'Commencer · +10 XP'));
   node.after(pop);
   const close = e => { if (!pop.contains(e.target) && e.target !== node) { pop.remove(); document.removeEventListener('pointerdown', close); } };
@@ -192,7 +193,7 @@ function lessonPopover(node, l, state, idx) {
 
 function startLesson(l, review) {
   regenHearts();
-  if (!review && S.hearts <= 0) return outOfHearts();
+  if (!review && !infHearts() && S.hearts <= 0) return outOfHearts();
   go('lesson', l, review);
 }
 
@@ -217,9 +218,10 @@ function confirmQuit() {
 }
 
 function renderLesson(lesson, review) {
+  const noHeartLoss = review || infHearts();
   const st = lessonState = { lesson, review, queue: lesson.ex.map(e => ({ e })), total: lesson.ex.length, doneCount: 0, mistakes: 0, start: Date.now(), finished: false };
   const bar = h('div.bar.lesson-bar', h('div.bar-fill'));
-  const hearts = h('div.stat.hearts', '❤️', h('b', review ? '∞' : S.hearts));
+  const hearts = h('div.stat.hearts', '❤️', h('b', noHeartLoss ? '∞' : S.hearts));
   const head = h('header.lesson-top', h('button.icon-btn', { onclick: confirmQuit, 'aria-label': 'Quitter' }, '✕'), bar, hearts);
   const body = h('main.lesson-body'), foot = h('footer.lesson-foot');
   $app.append(head, body, foot);
@@ -261,7 +263,7 @@ function renderLesson(lesson, review) {
     } else {
       st.mistakes++;
       Sound.ui('bad'); vibrate([30, 40, 30]);
-      if (!review) { S.hearts = Math.max(0, S.hearts - 1); if (S.hearts === MAX_HEARTS - 1) S.heartsAt = Date.now(); save(); hearts.lastChild.textContent = S.hearts; hearts.classList.add('pop-anim'); setTimeout(() => hearts.classList.remove('pop-anim'), 500); }
+      if (!noHeartLoss) { S.hearts = Math.max(0, S.hearts - 1); if (S.hearts === MAX_HEARTS - 1) S.heartsAt = Date.now(); save(); hearts.lastChild.textContent = S.hearts; hearts.classList.add('pop-anim'); setTimeout(() => hearts.classList.remove('pop-anim'), 500); }
       const interactive = ['steps', 'piano', 'mixer', 'playlist', 'tempo'].includes(e.type);
       if (!interactive) st.queue.push({ e, retry: true });
       feedback(false, pick(OOPS), res.msg || e.why, interactive);
@@ -271,7 +273,7 @@ function renderLesson(lesson, review) {
   function feedback(ok, title, msg, retry) {
     foot.innerHTML = '';
     foot.className = 'lesson-foot ' + (ok ? 'good' : 'bad');
-    const outOf = !ok && !review && S.hearts <= 0;
+    const outOf = !ok && !noHeartLoss && S.hearts <= 0;
     const btn = h('button.btn.big.' + (ok ? 'success' : 'danger'), retry && !outOf ? 'Réessayer' : 'Continuer');
     btn.onclick = () => {
       if (outOf) return outOfHearts(true);
@@ -603,7 +605,9 @@ function renderProfile(main) {
     Sound.unlock(); Sound.ui('win');
     setTimeout(() => toast(Sound.state === 'running' ? 'Audio OK 🎵 Si tu n’entends rien, monte le volume Multimédia du téléphone.' : `Audio bloqué (${Sound.state}). Touche encore une fois le bouton.`), 300);
   } }, '🎵 Tester le son');
-  main.append(h('h3', 'Réglages'), h('div.settings', h('div.set-row', h('span', 'Objectif quotidien'), goalSel), soundBtn, testBtn,
+  const heartBtn = h('button.btn.ghost', infHearts() ? '♾️ Cœurs infinis : activés' : '❤️ Cœurs infinis : désactivés');
+  heartBtn.onclick = () => { S.infiniteHearts = !infHearts(); if (!S.infiniteHearts) { S.hearts = MAX_HEARTS; S.heartsAt = Date.now(); } save(); go('home'); };
+  main.append(h('h3', 'Réglages'), h('div.settings', h('div.set-row', h('span', 'Objectif quotidien'), goalSel), heartBtn, soundBtn, testBtn,
     h('button.btn.text.danger', { onclick: () => { if (confirm('Effacer toute ta progression ?')) { localStorage.removeItem(STORE); location.reload(); } } }, 'Réinitialiser la progression')));
   main.append(h('p.disclaimer', 'BeatPath est une app d’apprentissage indépendante, non affiliée à Image-Line. FL Studio est une marque déposée d’Image-Line Software.'));
 }

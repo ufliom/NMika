@@ -599,14 +599,17 @@ function renderProfile(main) {
   const soundBtn = h('button.btn.ghost', S.sound ? '🔊 Son activé' : '🔇 Son coupé');
   soundBtn.onclick = () => { S.sound = !S.sound; Sound.enabled = S.sound; save(); soundBtn.textContent = S.sound ? '🔊 Son activé' : '🔇 Son coupé'; };
   const goalSel = h('div.seg', [10, 20, 30, 50].map(x => h('button' + (S.goal === x ? '.on' : ''), { onclick: () => { S.goal = x; save(); go('home'); } }, `${x} XP`)));
-  main.append(h('h3', 'Réglages'), h('div.settings', h('div.set-row', h('span', 'Objectif quotidien'), goalSel), soundBtn,
+  const testBtn = h('button.btn.ghost', { onclick: () => {
+    Sound.unlock(); Sound.ui('win');
+    setTimeout(() => toast(Sound.state === 'running' ? 'Audio OK 🎵 Si tu n’entends rien, monte le volume Multimédia du téléphone.' : `Audio bloqué (${Sound.state}). Touche encore une fois le bouton.`), 300);
+  } }, '🎵 Tester le son');
+  main.append(h('h3', 'Réglages'), h('div.settings', h('div.set-row', h('span', 'Objectif quotidien'), goalSel), soundBtn, testBtn,
     h('button.btn.text.danger', { onclick: () => { if (confirm('Effacer toute ta progression ?')) { localStorage.removeItem(STORE); location.reload(); } } }, 'Réinitialiser la progression')));
   main.append(h('p.disclaimer', 'BeatPath est une app d’apprentissage indépendante, non affiliée à Image-Line. FL Studio est une marque déposée d’Image-Line Software.'));
 }
 
 /* ===================== DÉMARRAGE ===================== */
 document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.Transport.stop(); });
-document.addEventListener('pointerdown', () => Sound.init(), { once: true });
 history.replaceState({ s: 'home' }, '');
 setInterval(() => { if (screen === 'home') { const before = S.hearts; regenHearts(); if (S.hearts !== before) { const b = document.querySelector('.top .hearts b'); b && (b.textContent = S.hearts); } } }, 30000);
 go('home');

@@ -4,7 +4,7 @@ const Sound = (() => {
   let enabled = true;
 
   function init() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+    if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => { }); return ctx; }
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC();
     comp = ctx.createDynamicsCompressor();
@@ -19,6 +19,14 @@ const Sound = (() => {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return ctx;
   }
+
+  /* Déverrouillage audio (Android/iOS) : à appeler dans un vrai geste (touchend / click) */
+  function unlock() {
+    init();
+    if (ctx.state !== 'running') ctx.resume().catch(() => { });
+    try { const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); } catch (e) { }
+  }
+  ['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!ctx || ctx.state !== 'running') unlock(); }, true));
 
   function impulse(sec, decay) {
     const len = ctx.sampleRate * sec, buf = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -157,7 +165,9 @@ const Sound = (() => {
   function play(name, t, o = {}) {
     if (!enabled) return;
     init();
-    const opts = Object.assign({ vel: 1, dest: master }, o);
+    if (t != null && t < ctx.currentTime) t = ctx.currentTime;
+    const opts = Object.assign({ vel: 1 }, o);
+    if (!opts.dest) opts.dest = master;
     (inst[name] || inst.synth)(t ?? ctx.currentTime, opts);
   }
 
@@ -193,6 +203,8 @@ const Sound = (() => {
     let timer = null, step = 0, nextTime = 0, cfg = null, visTimers = [];
     function stepDur() { return 60 / cfg.bpm / 4; } // double-croche
     function tick() {
+      if (ctx.state !== 'running') return;          // horloge figée : on attend la reprise
+      if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.03;
       while (nextTime < ctx.currentTime + 0.12) {
         const s = step, t = nextTime;
         cfg.schedule(s, t, stepDur());
@@ -220,6 +232,7 @@ const Sound = (() => {
         init(); this.stop(true);
         cfg = Object.assign({ bpm: 120, length: 16, loop: true }, c);
         step = 0; nextTime = ctx.currentTime + 0.06;
+        if (ctx.state !== 'running') ctx.resume().catch(() => { });
         tick(); timer = setInterval(tick, 25);
       },
       stop(silent) {
@@ -295,9 +308,10 @@ const Sound = (() => {
   }
 
   return {
-    init, play, channel, Transport, playSpec, ui, mtof, now,
+    init, unlock, play, channel, Transport, playSpec, ui, mtof, now,
     get enabled() { return enabled; },
     set enabled(v) { enabled = v; if (!v) Transport.stop(); },
     get ctx() { return init(); },
+    get state() { return ctx ? ctx.state : 'non créé'; },
   };
 })();

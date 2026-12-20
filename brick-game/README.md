@@ -8,38 +8,57 @@ Un jeu de construction chronométré en famille, avec des briques **Abrick** (É
 
 ![Verdict](docs/verdict.png)
 
-## Lancer le jeu
+## Lancer le jeu (sur ton PC, en Wi-Fi)
 
-Il faut un ordinateur branché à la télé (HDMI) ou dont l'onglet est diffusé sur la télé. Le téléphone et l'ordinateur doivent être sur le **même Wi-Fi**.
+Le PC sert de serveur local. La télé affiche une page du PC (câble HDMI, ou onglet Chrome diffusé sur la télé) et le téléphone se connecte au PC par le Wi-Fi de la maison.
 
-```bash
-cd brick-game
-npm install
-ant auth login        # ou : export ANTHROPIC_API_KEY=...
+### 1. Installer (une seule fois)
+
+1. **Node.js** (version LTS) : https://nodejs.org
+2. **Claude Code**, qui permet d'utiliser ton **abonnement Claude** sans clé API. Dans PowerShell :
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+   Lance ensuite `claude` une fois et connecte-toi avec ton compte Claude (Pro ou Max). Tu peux le refermer après.
+3. **Le jeu** : récupère le dépôt sur la branche `claude/serene-ride-2j5aij` (`git clone`, ou « Download ZIP » sur GitHub), puis :
+   ```powershell
+   cd NMika\brick-game
+   npm install
+   ```
+
+### 2. Jouer
+
+```powershell
+cd NMika\brick-game
 npm start
 ```
 
-Le terminal affiche deux adresses :
+Le terminal affiche les adresses et le moteur d'IA utilisé (« Claude Code, avec ton abonnement Claude »).
 
 | Appareil | Adresse | Remarque |
 |---|---|---|
-| Télé (l'ordinateur) | `http://localhost:8080/tv` | Ouvrir dans Chrome, puis appuyer sur « C'est parti ! » (il faut un clic pour autoriser le son). |
-| Téléphone | `https://<ip-du-pc>:8443/phone` | Accepter l'avertissement de sécurité, qui est normal (certificat local), puis « Démarrer la caméra ». |
+| Télé (le PC) | `http://localhost:8080/tv` | Ouvrir dans Chrome, puis appuyer sur « C'est parti ! » (il faut un clic pour autoriser le son). |
+| Téléphone | `https://<ip-du-pc>:8443/phone` | Même Wi-Fi que le PC. Accepter l'avertissement de sécurité, qui est normal (certificat local), puis « Démarrer la caméra ». |
 
-Sans identifiants Claude, le jeu démarre en **mode démo** : tout fonctionne, mais le comptage, la 3D et les verdicts sont inventés. On peut aussi forcer ce mode avec `BRICK_DEMO=1 npm start`.
+Au premier lancement, Windows demande s'il faut autoriser Node.js sur le réseau : réponds **oui** pour les réseaux privés, sinon le téléphone ne pourra pas se connecter.
 
-### Installation conseillée
+### Moteur d'IA
 
-- Téléphone **en paysage**, posé ou sur un support, face à la table.
-- Une zone de construction par joueur, de part et d'autre du milieu de l'image (le trait au centre de l'écran). Deux plaques ou deux sets de table de couleurs différentes aident beaucoup l'IA.
-- Bonne lumière, pas de briques en vrac dans les zones de construction.
-- L'effet miroir est activé par défaut : chacun se voit de son côté, comme dans un miroir. On peut le changer dans les réglages.
+| Moteur | Quand | Coût |
+|---|---|---|
+| Claude Code | par défaut si la commande `claude` est installée | compte dans les limites de ton abonnement Claude |
+| API Claude | si `ANTHROPIC_API_KEY` est défini (ou `BRICK_AI=api`) | facturé au token sur la console Anthropic |
+| Démo | `BRICK_DEMO=1`, ou si rien n'est disponible | gratuit, mais les verdicts sont inventés |
+
+### Économie de tokens
+
+Par défaut, une manche ne fait **qu'un seul appel à l'IA** : le verdict final, avec deux images réduites (environ 1 000 tokens chacune) et un effort de réflexion moyen. Le repérage des briques pendant la construction est **coupé par défaut**. On peut l'activer dans les réglages (touche `S`) pour un comptage plus fiable des briques cachées, mais chaque passage coûte deux petits appels.
 
 ## Déroulé d'une partie
 
 1. Maître Brique demande le prénom du joueur de gauche, puis de droite (« Je m'appelle Léa »).
 2. « Dites *prêts* ! » → roulement de tambour, tirage du thème, 3-2-1, chrono (3 min par défaut).
-3. Pendant la construction, l'IA repère les briques toutes les 30 s et met à jour leurs coordonnées. Le compteur « 🧱 N briques repérées » s'affiche sous chaque nom.
+3. Option : pendant la construction, l'IA peut repérer les briques toutes les 30 à 90 s et mettre à jour leurs coordonnées. Le compteur « 🧱 N briques repérées » s'affiche alors sous chaque nom. C'est coupé par défaut pour économiser les tokens.
 4. Fin du chrono, ou « on a fini ! » → **STOP**, l'image est figée.
 5. Pour chaque joueur, les briques tombent une à une en 3D pendant que le compteur défile, puis la création tourne.
 6. Viennent ensuite le titre, un commentaire bienveillant lu à voix haute et les notes (créativité, thème, construction).
@@ -64,7 +83,8 @@ Les proportions des Abrick (hauteur du pavé, diamètre et hauteur des plots) so
 | Fichier | Rôle |
 |---|---|
 | `server.js` | Serveur HTTP + HTTPS (certificat auto-signé généré dans `.cert/`), relais WebRTC, API `/api/track` et `/api/judge` |
-| `lib/ai.js` | Appels à Claude (vision + sortie JSON structurée), prompts, mode démo |
+| `lib/ai.js` | Prompts, choix du moteur d'IA, mode démo |
+| `lib/claude-code.js` | Appel à Claude via Claude Code (`claude -p`), pour utiliser l'abonnement |
 | `public/phone.*` | Caméra → télé en WebRTC, reconnaissance vocale du navigateur (fr-FR) |
 | `public/tv.*` | Déroulé du jeu, interface, voix de Maître Brique (synthèse vocale du navigateur) |
 | `public/bricks3d.js` | Modèles 3D des briques et animation « construction + rotation » (Three.js) |
@@ -73,7 +93,7 @@ Les proportions des Abrick (hauteur du pavé, diamètre et hauteur des plots) so
 
 ## Limites connues
 
-- Le chemin Claude (vrais appels à l'IA) n'a pas encore été testé avec de vrais identifiants : seul le mode démo l'a été de bout en bout. Le premier essai réel servira à régler les prompts.
+- Le moteur Claude Code a été testé sur des images de démo (verdict en 25 s environ), mais pas encore sur de vraies photos d'Abrick : le premier essai réel servira à régler les consignes. Le moteur API n'a pas été testé avec une vraie clé.
 - Avec une seule caméra fixe, l'arrière des constructions est deviné. Le repérage pendant la construction limite ce problème, car chaque brique est vue au moment où on la pose.
 - La reconnaissance vocale passe par le navigateur du téléphone (Chrome Android ou Safari iOS). Ce que dit la télé est ignoré pour éviter que Maître Brique se réponde à lui-même.
 - La synthèse vocale dépend des voix françaises installées sur l'ordinateur. Chrome sur PC en propose une bonne.

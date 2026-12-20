@@ -1,28 +1,43 @@
 // L'« œil » et le « juge » du jeu : appels à Claude (vision + sortie JSON structurée).
-// Sans identifiants Claude (ou avec BRICK_DEMO=1), un mode démo invente des réponses
-// plausibles pour que le jeu reste jouable de bout en bout.
+//
+// Trois moteurs possibles (variable BRICK_AI, sinon choix automatique) :
+//   - "claude-code" : passe par Claude Code (`claude -p`) → utilise l'abonnement Claude, sans clé API ;
+//   - "api"         : API Claude (ANTHROPIC_API_KEY ou `ant auth login`), facturée à l'usage ;
+//   - "demo"        : réponses inventées, pour essayer le jeu sans IA.
+// Choix automatique : "api" si ANTHROPIC_API_KEY est défini, sinon "claude-code" si la
+// commande `claude` est installée, sinon "demo".
 
 import Anthropic from "@anthropic-ai/sdk";
+import { askClaudeCode, claudeCodeAvailable } from "./claude-code.js";
 import {
   FORMAT_IDS, COLOR_NAMES, ROTATIONS, GRID, catalogForPrompt, sanitizeBrick, footprint,
 } from "../public/catalog.js";
 
-const MODEL = process.env.BRICK_MODEL || "claude-opus-5-5";
+const API_MODEL = process.env.BRICK_MODEL || "claude-opus-5-5";
+const CC_MODEL = process.env.BRICK_MODEL || null; // null = le modèle par défaut de Claude Code
 
+let backend = "demo";
 let client = null;
 let demoReason = null;
-if (process.env.BRICK_DEMO === "1") {
-  demoReason = "BRICK_DEMO=1";
+let ccVersion = null;
+
+const wanted = process.env.BRICK_DEMO === "1" ? "demo"
+  : process.env.BRICK_AI || (process.env.ANTHROPIC_API_KEY ? "api" : "auto");
+
+if (wanted === "demo") {
+  demoReason = "mode démo demandé";
+} else if (wanted === "api") {
+  try { client = new Anthropic(); backend = "api"; } catch { demoReason = "pas d'identifiants pour l'API Claude"; }
 } else {
-  try {
-    client = new Anthropic();
-  } catch (e) {
-    demoReason = "pas d'identifiants Claude (ANTHROPIC_API_KEY ou `ant auth login`)";
-  }
+  ccVersion = claudeCodeAvailable();
+  if (ccVersion) backend = "claude-code";
+  else demoReason = "Claude Code introuvable (installe-le puis connecte-toi avec ton compte Claude)";
 }
 
 export function aiStatus() {
-  return client ? { mode: "claude", model: MODEL } : { mode: "demo", reason: demoReason };
+  if (backend === "api") return { mode: "api", model: API_MODEL, label: `API Claude (${API_MODEL})` };
+  if (backend === "claude-code") return { mode: "claude-code", label: `Claude Code, avec ton abonnement Claude (${ccVersion})` };
+  return { mode: "demo", reason: demoReason, label: `mode démo — ${demoReason}` };
 }
 
 // ---------- Schémas JSON (sortie structurée) ----------
@@ -121,9 +136,14 @@ function imageBlock(dataUrl) {
   return { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } };
 }
 
-async function askClaude({ system, content, schema, effort }) {
+async function askClaude(req) {
+  if (backend === "claude-code") return askClaudeCode({ ...req, model: CC_MODEL });
+  return askClaudeApi(req);
+}
+
+async function askClaudeApi({ system, content, schema, effort }) {
   const res = await client.beta.messages.create({
-    model: MODEL,
+    model: API_MODEL,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default", // si le modèle refuse, l'API relance sur un modèle de secours
@@ -137,16 +157,18 @@ async function askClaude({ system, content, schema, effort }) {
   return JSON.parse(text);
 }
 
-// Bascule en démo si les identifiants sont refusés (le jeu doit continuer).
+// En cas d'échec, réponse de démo pour cet appel (le jeu doit continuer) ;
+// si les identifiants API sont refusés, on passe en démo pour de bon.
 async function guarded(fn, demoFn) {
-  if (!client) return { ...demoFn(), demo: true };
+  if (backend === "demo") return { ...demoFn(), demo: true };
   try {
     return await fn();
   } catch (e) {
     const noCreds = e?.constructor?.name === "CredentialsError";
     if (noCreds || e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-      demoReason = noCreds ? "pas d'identifiants Claude (ANTHROPIC_API_KEY ou `ant auth login`)" : "identifiants Claude refusés";
+      demoReason = noCreds ? "pas d'identifiants pour l'API Claude" : "identifiants API Claude refusés";
       client = null;
+      backend = "demo";
     }
     console.error("[ai] échec de l'appel Claude :", e?.message || e);
     return { ...demoFn(), demo: true, error: String(e?.message || e) };

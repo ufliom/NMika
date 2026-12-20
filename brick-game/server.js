@@ -149,7 +149,7 @@ httpServer.listen(PORT, () => {
   console.log("\n🧱  Brick Battle est lancé !\n");
   console.log(`  Télé       : http://localhost:${PORT}/tv`);
   for (const u of phoneUrls()) console.log(`  Téléphone  : ${u}`);
-  console.log(`  IA         : ${ai.mode === "claude" ? `Claude (${ai.model})` : `mode démo — ${ai.reason}`}\n`);
+  console.log(`  IA         : ${ai.label}\n`);
 });
 
 loadCert().then((opts) => {

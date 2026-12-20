@@ -28,7 +28,7 @@ const state = {
   totals: saved.totals || { left: 0, right: 0 },
   duration: Number(params.get("dur")) || saved.duration || 180,
   mirror: saved.mirror ?? true,
-  track: saved.track ?? 30,
+  track: saved.track ?? 0, // repérage pendant la construction : coupé par défaut (≈ 2 appels IA toutes les N s)
   usedThemes: [],
   theme: "",
   bricks: { left: [], right: [] },
@@ -274,7 +274,7 @@ async function trackOnce() {
   if (state.busyTrack || !videoReady) return;
   state.busyTrack = true;
   try {
-    const imgs = halves(grabFrame(), 900);
+    const imgs = halves(grabFrame(), 560);
     await Promise.all(SIDES.map(async (side) => {
       const res = await postJson("/api/track", { image: imgs[side], bricks: state.bricks[side], theme: state.theme });
       if (!roundActive) return;
@@ -387,7 +387,7 @@ async function playRound() {
   sfx.stop();
   $("timer").hidden = true;
   bigText("STOP !", { ms: 1200 });
-  const imgs = halves(frame, 1400);
+  const imgs = halves(frame, 800); // assez net pour des grosses briques, ~1000 tokens par image
   const players = SIDES.map((side) => ({ side, name: state.names[side], image: imgs[side], bricks: state.bricks[side] }));
   const verdictPromise = postJson("/api/judge", { theme: state.theme, players }).catch((e) => ({ error: String(e), players: [] }));
 
@@ -534,7 +534,7 @@ async function init() {
     const url = st.phoneUrls?.[0] || `https://<adresse-de-ce-pc>:8443/phone`;
     $("phoneUrl").textContent = url;
     $("phoneUrl2").textContent = url;
-    $("aiMode").textContent = st.ai.mode === "claude" ? `IA : Claude (${st.ai.model})` : `IA : mode démo (${st.ai.reason}) — le jeu marche, mais les verdicts sont inventés.`;
+    $("aiMode").textContent = `IA : ${st.ai.label}` + (st.ai.mode === "demo" ? " — le jeu marche, mais les verdicts sont inventés." : "");
   } catch {}
   connect();
 }

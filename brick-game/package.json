@@ -1,0 +1,17 @@
+{
+  "name": "brick-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jeu de construction chronométré : téléphone = caméra + micro, télé = écran de jeu, IA = maître du jeu",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/e2e.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "selfsigned": "^5.5.0",
+    "three": "^0.187.0",
+    "ws": "^8.18.0"
+  }
+}

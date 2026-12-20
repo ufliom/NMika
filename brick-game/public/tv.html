@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick Battle — Télé</title>
+<link rel="stylesheet" href="tv.css">
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.module.js",
+  "three/addons/": "/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="frozen" hidden></canvas>
+  <div id="divider"></div>
+
+  <div id="hud" hidden>
+    <div class="tag left"><span class="name" id="nameL">Joueur 1</span><span class="pts" id="ptsL">0</span><span class="live" id="liveL"></span></div>
+    <div id="timer" hidden><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="timerProg" cx="60" cy="60" r="52"/></svg><span id="timerText">3:00</span></div>
+    <div class="tag right"><span class="pts" id="ptsR">0</span><span class="name" id="nameR">Joueur 2</span><span class="live" id="liveR"></span></div>
+  </div>
+  <div id="themeBanner" hidden><small>Thème</small><span id="themeText"></span></div>
+  <div id="bigText" hidden></div>
+  <div id="flash"></div>
+
+  <div id="caption" hidden><div class="avatar">🧱</div><div><b>Maître Brique</b><p id="captionText"></p></div></div>
+  <div id="heard" hidden>🎤 <span id="heardText"></span></div>
+
+  <!-- écrans plein écran -->
+  <section id="welcome" class="screen">
+    <h1>🧱 Brick Battle</h1>
+    <p class="sub">Le grand concours de construction</p>
+    <ol>
+      <li>Sur le téléphone, ouvre : <b id="phoneUrl">…</b><br><small>(accepte l'avertissement de sécurité : c'est ton propre ordinateur)</small></li>
+      <li>Pose le téléphone en paysage, face à la table : une zone de construction à gauche, une à droite.</li>
+      <li>Appuie sur le bouton ci-dessous, puis laisse-toi guider par Maître Brique.</li>
+    </ol>
+    <button id="startBtn">C'est parti !</button>
+    <p class="small" id="aiMode"></p>
+    <p class="small">Raccourcis : <kbd>Espace</kbd> continuer / prêts · <kbd>F</kbd> finir la manche · <kbd>S</kbd> réglages · <kbd>V</kbd> taper au lieu de parler</p>
+  </section>
+
+  <section id="waiting" class="screen" hidden>
+    <div class="spinner"></div>
+    <h2>En attente de la caméra du téléphone…</h2>
+    <p>Ouvre <b id="phoneUrl2">…</b> sur le téléphone et appuie sur « Démarrer la caméra ».</p>
+    <p class="small"><a href="?source=webcam" id="webcamLink">Ou utiliser la webcam de cet ordinateur</a></p>
+  </section>
+
+  <section id="analysis" class="screen dim" hidden>
+    <div class="spinner big"></div>
+    <h2>Maître Brique examine vos créations…</h2>
+    <p id="analysisSub">Je compte les briques et je les reconstruis en 3D</p>
+  </section>
+
+  <section id="reveal" class="screen" hidden>
+    <div class="cols">
+      <div class="col" id="colL">
+        <h3 class="pname"></h3>
+        <div class="title"></div>
+        <canvas class="view3d"></canvas>
+        <div class="count"><span class="n">0</span> <span class="lbl">briques</span></div>
+        <div class="verdict">
+          <p class="comment"></p>
+          <ul class="highlights"></ul>
+          <div class="scores"></div>
+        </div>
+      </div>
+      <div class="col" id="colR">
+        <h3 class="pname"></h3>
+        <div class="title"></div>
+        <canvas class="view3d"></canvas>
+        <div class="count"><span class="n">0</span> <span class="lbl">briques</span></div>
+        <div class="verdict">
+          <p class="comment"></p>
+          <ul class="highlights"></ul>
+          <div class="scores"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="scoreboard" class="screen" hidden>
+    <h2>🏆 Classement</h2>
+    <div id="podium"></div>
+    <p class="hint">Dites <b>« encore »</b> pour une nouvelle manche · <b>« nouveaux joueurs »</b> pour changer de joueurs</p>
+  </section>
+
+  <section id="settings" class="screen panel" hidden>
+    <h2>Réglages</h2>
+    <label>Durée d'une manche
+      <select id="optDuration"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="420">7 min</option></select></label>
+    <label>Effet miroir (comme un miroir, chacun se voit de son côté)
+      <input type="checkbox" id="optMirror"></label>
+    <label>Repérage des briques pendant la construction
+      <select id="optTrack"><option value="0">désactivé</option><option value="20">toutes les 20 s</option><option value="30">toutes les 30 s</option><option value="45">toutes les 45 s</option></select></label>
+    <label>Joueur de gauche <input type="text" id="optNameL"></label>
+    <label>Joueur de droite <input type="text" id="optNameR"></label>
+    <label>Remettre les scores à zéro <button id="optReset" type="button">Remettre à zéro</button></label>
+    <button id="optClose">Fermer</button>
+  </section>
+
+  <form id="typeBox" hidden><input id="typeInput" placeholder="Tape ce que tu dirais au micro, puis Entrée" autocomplete="off"></form>
+</div>
+<script type="module" src="tv.js"></script>
+</body>
+</html>

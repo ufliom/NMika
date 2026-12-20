@@ -1,13 +1,11 @@
 // Rendu 3D des constructions : chaque brique du catalogue est modélisée en code
-// (pavé + plots, pente, arche, rond, cône, fenêtre) puis posée à ses coordonnées.
+// (pavé + gros plots Abrick, tuile de toit, fenêtre) puis posée à ses coordonnées.
 
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { FORMATS, COLORS, HEIGHT, GRID, footprint } from "./catalog.js";
+import { FORMATS, COLORS, GRID, DEFAULT_FORMAT, familyOf, footprint } from "./catalog.js";
 
 const GAP = 0.04;           // petit jeu entre deux briques voisines
-const STUD_R = 0.3;
-const STUD_H = 0.18;
 
 const materials = new Map();
 function material(color) {
@@ -21,19 +19,28 @@ function material(color) {
   return materials.get(color);
 }
 
-const studGeo = new THREE.CylinderGeometry(STUD_R, STUD_R, STUD_H, 24);
+// plot Abrick : gros cylindre au bord du haut arrondi, avec un anneau creusé sur le dessus
+function studGeometry(r, h) {
+  const e = 0.05;
+  const pts = [
+    [0.001, -h / 2], [r, -h / 2], [r, h / 2 - e], [r - e * 0.3, h / 2 - e * 0.3], [r - e, h / 2],
+    [r * 0.72, h / 2], [r * 0.7, h / 2 - 0.025], [r * 0.5, h / 2 - 0.025], [r * 0.48, h / 2], [0.001, h / 2],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  return new THREE.LatheGeometry(pts, 40);
+}
 const geoCache = new Map();
 function cached(key, make) {
   if (!geoCache.has(key)) geoCache.set(key, make());
   return geoCache.get(key);
 }
 
-function addStuds(group, mat, sx, sy, top, rows = null) {
+function addStuds(group, mat, sx, sy, top, stud, rows = null) {
+  const studGeo = cached(`s${stud.r}x${stud.h}`, () => studGeometry(stud.r, stud.h));
   for (let i = 0; i < sx; i++) {
     for (let j = 0; j < sy; j++) {
       if (rows && !rows(i, j)) continue;
       const s = new THREE.Mesh(studGeo, mat);
-      s.position.set(i + 0.5 - sx / 2, top + STUD_H / 2, j + 0.5 - sy / 2);
+      s.position.set(i + 0.5 - sx / 2, top + stud.h / 2, j + 0.5 - sy / 2);
       s.castShadow = true;
       group.add(s);
     }
@@ -42,7 +49,9 @@ function addStuds(group, mat, sx, sy, top, rows = null) {
 
 // Construit une brique centrée sur l'origine, dans son orientation de base (rot = 0).
 function buildBrick(formatId, color) {
-  const f = FORMATS[formatId] || FORMATS["brique-2x2"];
+  const f = FORMATS[formatId] || FORMATS[DEFAULT_FORMAT];
+  const fam = familyOf(formatId);
+  const HEIGHT = fam.height;
   const { sx, sy } = f;
   const H = f.h * HEIGHT;
   const mat = material(color);
@@ -50,13 +59,13 @@ function buildBrick(formatId, color) {
   let body;
 
   if (f.kind === "brique") {
-    const geo = cached(`b${sx}x${sy}x${f.h}`, () => new RoundedBoxGeometry(sx - GAP, H - GAP / 2, sy - GAP, 3, Math.min(0.08, H / 4)));
+    const geo = cached(`b${sx}x${sy}x${H}`, () => new RoundedBoxGeometry(sx - GAP, H - GAP / 2, sy - GAP, 3, 0.06));
     body = new THREE.Mesh(geo, mat);
     g.add(body);
-    addStuds(g, mat, sx, sy, H / 2);
+    addStuds(g, mat, sx, sy, H / 2, fam.stud);
   } else if (f.kind === "pente") {
     // la pente descend vers l'avant (+z) ; la rangée du fond reste plate avec ses plots
-    const geo = cached(`p${sx}x${sy}`, () => {
+    const geo = cached(`p${sx}x${sy}x${H}`, () => {
       const u0 = -sy / 2 + GAP / 2, u1 = sy / 2 - GAP / 2, ut = sy / 2 - 1;
       const v0 = -H / 2, v1 = H / 2 - GAP / 2, lip = v0 + 0.22 * HEIGHT;
       const s = new THREE.Shape();
@@ -69,37 +78,10 @@ function buildBrick(formatId, color) {
     });
     body = new THREE.Mesh(geo, mat);
     g.add(body);
-    addStuds(g, mat, sx, sy, H / 2, (i, j) => j === 0);
-  } else if (f.kind === "arche") {
-    const geo = cached(`a${sx}x${sy}`, () => {
-      const W = sx - GAP, v0 = -H / 2, v1 = H / 2 - GAP / 2, a = sx / 2 - 0.5;
-      const s = new THREE.Shape();
-      s.moveTo(-W / 2, v0); s.lineTo(-a, v0);
-      s.absellipse(0, v0, a, H * 0.62, Math.PI, 0, true);
-      s.lineTo(W / 2, v0); s.lineTo(W / 2, v1); s.lineTo(-W / 2, v1); s.closePath();
-      const D = sy - GAP;
-      const e = new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false });
-      e.translate(0, 0, -D / 2);
-      return e;
-    });
-    body = new THREE.Mesh(geo, mat);
-    g.add(body);
-    addStuds(g, mat, sx, sy, H / 2);
-  } else if (f.kind === "rond") {
-    const r = Math.min(sx, sy) / 2 - GAP / 2;
-    body = new THREE.Mesh(cached(`r${r}`, () => new THREE.CylinderGeometry(r, r, H - GAP / 2, 40)), mat);
-    g.add(body);
-    const stud = new THREE.Mesh(cached("bigstud", () => new THREE.CylinderGeometry(0.42, 0.42, STUD_H, 28)), mat);
-    stud.position.y = H / 2 + STUD_H / 2;
-    g.add(stud);
-  } else if (f.kind === "cone") {
-    const r = Math.min(sx, sy) / 2 - GAP / 2;
-    body = new THREE.Mesh(cached(`c${r}`, () => new THREE.CylinderGeometry(0.12, r, H * 1.15, 40)), mat);
-    body.position.y = H * 0.075;
-    g.add(body);
+    addStuds(g, mat, sx, sy, H / 2, fam.stud, (i, j) => j === 0);
   } else if (f.kind === "fenetre") {
-    const geo = cached(`f${sx}x${sy}x${f.h}`, () => {
-      const W = sx - GAP, v0 = -H / 2, v1 = H / 2 - GAP / 2, t = 0.16;
+    const geo = cached(`f${sx}x${sy}x${H}`, () => {
+      const W = sx - GAP, v0 = -H / 2, v1 = H / 2 - GAP / 2, t = 0.18;
       const s = new THREE.Shape();
       s.moveTo(-W / 2, v0); s.lineTo(W / 2, v0); s.lineTo(W / 2, v1); s.lineTo(-W / 2, v1); s.closePath();
       const hole = new THREE.Path();
@@ -114,7 +96,7 @@ function buildBrick(formatId, color) {
     g.add(body);
     const pane = new THREE.Mesh(new THREE.BoxGeometry(sx - 0.4, H - 0.4, 0.04), material("transparent"));
     g.add(pane);
-    addStuds(g, mat, sx, sy, H / 2);
+    addStuds(g, mat, sx, sy, H / 2, fam.stud);
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
@@ -122,7 +104,8 @@ function buildBrick(formatId, color) {
 
 /** Brique posée dans la scène, à ses coordonnées de grille. */
 export function placeBrick(brick) {
-  const f = FORMATS[brick.format] || FORMATS["brique-2x2"];
+  const f = FORMATS[brick.format] || FORMATS[DEFAULT_FORMAT];
+  const HEIGHT = familyOf(brick.format).height;
   const fp = footprint(brick);
   const mesh = buildBrick(brick.format, brick.color);
   mesh.rotation.y = (-(brick.rot || 0) * Math.PI) / 180;

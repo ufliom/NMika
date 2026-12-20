@@ -1,6 +1,6 @@
 # 🧱 Brick Battle
 
-Un jeu de construction chronométré en famille, avec de grosses briques à plots (Mega Bloks, Duplo ou compatibles).
+Un jeu de construction chronométré en famille, avec des briques **Abrick** (Écoiffier) : un pavé bas et de gros plots ronds très hauts.
 
 - **Le téléphone** filme la table et écoute les joueurs (caméra et micro).
 - **La télé** affiche la vidéo coupée en deux : un joueur à gauche, un à droite. On y voit aussi le chrono, le thème, les sons et les animations.
@@ -31,7 +31,7 @@ Sans identifiants Claude, le jeu démarre en **mode démo** : tout fonctionne, m
 ### Installation conseillée
 
 - Téléphone **en paysage**, posé ou sur un support, face à la table.
-- Une zone de construction par joueur, de part et d'autre du milieu de l'image (le trait au centre de l'écran). Deux plaques de base de couleurs différentes aident beaucoup l'IA.
+- Une zone de construction par joueur, de part et d'autre du milieu de l'image (le trait au centre de l'écran). Deux plaques ou deux sets de table de couleurs différentes aident beaucoup l'IA.
 - Bonne lumière, pas de briques en vrac dans les zones de construction.
 - L'effet miroir est activé par défaut : chacun se voit de son côté, comme dans un miroir. On peut le changer dans les réglages.
 
@@ -55,7 +55,9 @@ L'IA ne fait que choisir, pour chaque brique, son **format, sa couleur, sa posit
 
 ![Catalogue](docs/catalogue.png)
 
-Pour ajouter un format, il suffit d'une ligne dans `FORMATS` (`public/catalog.js`). L'IA le connaît alors automatiquement, et il est dessiné si sa forme (`kind`) existe déjà : brique, pente, arche, rond, cône ou fenêtre.
+Pour ajouter un format, il suffit d'une ligne dans `FORMATS` (`public/catalog.js`). L'IA le connaît alors automatiquement, et il est dessiné si sa forme (`kind`) existe déjà : brique, pente (toit) ou fenêtre.
+
+Les proportions des Abrick (hauteur du pavé, diamètre et hauteur des plots) sont estimées d'après des photos. Pour les corriger, il suffit de modifier `HEIGHT` et `STUD` en haut de `public/catalog.js`.
 
 ## Organisation du code
 

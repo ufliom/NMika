@@ -36,7 +36,7 @@ const BRICK_SCHEMA = {
     color: { type: "string", enum: COLOR_NAMES },
     x: { type: "number", description: `colonne du coin gauche, 0 à ${GRID.x - 1}` },
     y: { type: "number", description: `profondeur du coin avant, 0 (côté caméra) à ${GRID.y - 1}` },
-    z: { type: "number", description: "étage, 0 = posée sur la table ; une plaque compte pour 1/3" },
+    z: { type: "number", description: "étage, 0 = posée sur la table" },
     rot: { type: "integer", enum: ROTATIONS },
   },
 };
@@ -83,16 +83,17 @@ const JUDGE_SCHEMA = {
 
 // ---------- Prompts ----------
 
-const GEOMETRY_RULES = `Les briques sont de grosses briques à plots pour enfants (Mega Bloks / Duplo ou compatibles).
+const GEOMETRY_RULES = `Les briques sont des Abrick (Écoiffier) : des briques en plastique pour enfants, faites d'un pavé assez bas surmonté de plots ronds hauts. Reconnais d'abord la famille (taille des plots), puis compte les plots pour le format. Quand on empile, les plots de la brique du dessous s'enfoncent entièrement dans celle du dessus : on ne les voit plus.
 Formats possibles (choisis toujours le plus proche) :
 ${catalogForPrompt()}
 
 Repère de la zone de construction d'un joueur (vue depuis la caméra) :
 - x : colonne en plots, de 0 (gauche de l'image) à ${GRID.x - 1} (droite) ;
 - y : profondeur en plots, de 0 (le plus près de la caméra) à ${GRID.y - 1} (au fond) ;
-- z : étage, 0 = posée sur la table, 1 = sur une brique, etc. (une plaque fait 1/3 d'étage) ;
+- z : étage, 0 = posée sur la table, 1 = sur une brique, etc. (une fenêtre occupe 2 étages) ;
 - x, y = coin avant-gauche de la brique ; rot (0, 90, 180, 270) tourne la brique : à 0 le grand côté suit x, à 90 il suit y. Pour une pente, rot indique de quel côté le toit descend (0 = vers l'avant).
 Les briques empilées doivent s'appuyer sur celles du dessous (pas de brique qui flotte). Une plaque de base sous la construction ne compte pas.
+Les coordonnées sont des nombres entiers.
 Le but est un modèle 3D crédible et joli de la construction, pas une précision au millimètre : estime au mieux les parties cachées.`;
 
 const TRACK_SYSTEM = `Tu es l'œil d'un jeu de construction pour enfants. On te montre la zone de construction d'UN joueur, filmée par un téléphone pendant qu'il construit, et la liste des briques déjà repérées.
@@ -207,21 +208,22 @@ function normalizeVerdict(v, p, theme) {
 
 // ---------- Mode démo ----------
 
-const DEMO_COLORS = ["rouge", "bleu", "jaune", "vert", "orange", "blanc", "bleu clair", "rose"];
-const DEMO_FORMATS = ["brique-2x4", "brique-2x4", "brique-2x2", "brique-2x2", "brique-1x2", "brique-2x3", "pente-2x2", "rond-2x2", "plaque-2x4", "arche-1x4", "cone-2x2"];
+const DEMO_COLORS = ["rouge", "bleu", "jaune", "vert fluo", "orange", "blanc", "bleu clair", "rose"];
+const DEMO_SHAPES = ["2", "2", "2", "4", "4", "1", "3", "4L", "8", "toit-2x2", "fenetre"];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Ajoute n briques posées sur la table ou sur une brique existante.
 function demoGrow(bricks, n) {
   const out = [...bricks];
+  const family = bricks[0]?.format.startsWith("maxi") ? "maxi" : bricks.length ? "abrick" : pick(["abrick", "maxi"]);
   for (let i = 0; i < n; i++) {
-    const format = pick(DEMO_FORMATS);
+    const format = `${family}-${pick(DEMO_SHAPES)}`;
     const rot = pick([0, 0, 90]);
     const fp = footprint({ format, rot });
     let x = 3 + Math.floor(Math.random() * Math.max(1, GRID.x - fp.sx - 5));
     let y = 2 + Math.floor(Math.random() * Math.max(1, GRID.y - fp.sy - 3));
     let z = 0;
-    const support = out.filter((b) => footprint(b).kind !== "cone" && footprint(b).kind !== "pente");
+    const support = out.filter((b) => footprint(b).kind === "brique");
     if (support.length && Math.random() < 0.7) {
       const base = pick(support);
       const bf = footprint(base);
@@ -253,7 +255,7 @@ function demoVerdict(p, theme) {
       `Bravo ${name} ! Avec ${bricks.length} briques, tu as construit quelque chose de vraiment original. J'adore les couleurs que tu as choisies !`,
       `Waouh ${name}, quelle imagination ! On reconnaît bien le thème, et ta construction tient super bien debout.`,
       `${name}, c'est magnifique ! Tu as pensé aux détails, et ça se voit. Continue comme ça !`,
-    ][(Math.floor(Math.random() * 3) + (p.side === "left" ? 0 : 1)) % 3],
+    ][(Math.floor(Date.now() / 1000) + (p.side === "left" ? 0 : 1)) % 3],
     highlights: ["Très créatif", "Belles couleurs", "Bien solide"],
     scores: { creativite: 7 + Math.floor(Math.random() * 4), theme: 7 + Math.floor(Math.random() * 4), construction: 7 + Math.floor(Math.random() * 4) },
     bricks,

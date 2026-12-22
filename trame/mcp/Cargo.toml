@@ -1,0 +1,12 @@
+[package]
+name = "trame-mcp"
+version = "0.2.0"
+edition = "2021"
+description = "Connecteur MCP : donne à Claude accès aux projets Trame de l'ordinateur"
+
+[dependencies]
+trame-core = { path = "../core" }
+serde_json = "1"
+base64 = "0.22"
+dirs = "6"
+resvg = "0.45"

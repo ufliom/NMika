@@ -218,3 +218,23 @@ time{font-size:15px;font-weight:600;color:light-dark(#a84309,#f08a4e)}
 .toast.on{display:flex}
 .toast button{font-weight:700;padding:8px;margin:-8px;text-decoration:underline;text-underline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* IA */
+.pad>.ask:first-child{margin-top:0}
+.count.end{flex:none;padding-right:14px}
+.gap{padding:26px 18px 10px;max-width:640px;margin:auto}
+.gap h2{font-size:30px;line-height:1.1;letter-spacing:-.02em;font-weight:700;margin:6px 0 20px;text-wrap:balance}
+.gap textarea{background:var(--soft);border-radius:12px;padding:14px;font-size:18px;min-height:120px}
+.proposals{display:grid;gap:10px}
+.proposals article{background:var(--soft);border-radius:12px;padding:16px;overflow-wrap:anywhere}
+.proposals h3{font-size:19px;line-height:1.2}
+.proposals p{margin:8px 0 14px;white-space:pre-wrap}
+.proposals .quiet{background:none}
+.after{margin-top:10px}
+
+/* Ordinateur */
+@media(min-width:900px){
+  .app{max-width:1180px;border-inline:1px solid var(--line)}
+  .sheet{left:50%;right:auto;width:620px;margin-left:-310px}
+  .toast{left:50%;right:auto;width:460px;margin-left:-230px}
+}

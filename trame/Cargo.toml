@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["core", "ui", "app"]
-default-members = ["core", "ui", "app"]
+members = ["core", "ui", "app", "mcp"]
+default-members = ["core", "mcp"]
 
 [profile.release]
 opt-level = "s"

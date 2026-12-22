@@ -145,6 +145,8 @@ pub fn CardScreen(id: Id) -> impl IntoView {
                     </button>
                 }).collect_view()}
             </div>
+            <h3>"Liberté laissée à l'IA"</h3>
+            <crate::ai_view::FreedomRow inherit=true value=Signal::derive(move || a.with(|p| p.card(&id.get_value()).and_then(|x| x.freedom)).flatten()) on=move |f| set(&|x| x.freedom = f) />
             <div class="rows">
                 <Show when=move || head.get().is_some_and(|h| h.2.is_some())>
                     <button class="row" on:click=move |_| { set(&|c| c.image = None); menu.set(false); }>{icon("image")}<span><b>"Retirer l'image"</b></span></button>

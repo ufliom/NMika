@@ -1,0 +1,18 @@
+{
+  "manifest_version": "0.3",
+  "name": "trame",
+  "display_name": "Trame",
+  "version": "0.2.0",
+  "description": "Donne à Claude accès à vos projets Trame : concept, fiches, récit et planches.",
+  "long_description": "Claude lit les projets de l'app Trame installée sur cet ordinateur (dossier Documents/Trame), avec votre demande et le degré de liberté que vous lui laissez. Il ne peut pas modifier vos textes : il dépose des propositions, que vous gardez ou refusez dans Trame.",
+  "author": { "name": "Trame" },
+  "homepage": "https://github.com/ufliom/nmika",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/trame-mcp.exe",
+    "mcp_config": { "command": "${__dirname}/server/trame-mcp.exe", "args": [] }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["win32"] }
+}

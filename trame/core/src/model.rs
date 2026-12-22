@@ -68,6 +68,22 @@ pub enum Status {
     Done,
 }
 
+/// Jusqu'où une IA peut inventer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Freedom {
+    Faithful,
+    #[default]
+    Guided,
+    Free,
+}
+
+/// Réponse de l'auteur à une zone floue qu'il ne remplit pas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GapChoice {
+    AiDecides,
+    Mystery,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Project {
@@ -86,6 +102,14 @@ pub struct Project {
     pub boards: Vec<Board>,
     pub ideas: Vec<Idea>,
     pub trash: Vec<Trashed>,
+    /// Id d'origine, gardé d'un appareil à l'autre pour reconnaître le même projet.
+    pub origin: Id,
+    pub freedom: Freedom,
+    /// Ce que l'IA doit fabriquer, et ce qui lui est interdit.
+    pub ask: String,
+    pub rules: String,
+    /// Choix sur les zones floues, par clé (voir `ai::gaps`).
+    pub gaps: BTreeMap<String, GapChoice>,
 }
 
 impl Default for Project {
@@ -105,6 +129,11 @@ impl Default for Project {
             boards: vec![],
             ideas: vec![],
             trash: vec![],
+            origin: String::new(),
+            freedom: Freedom::default(),
+            ask: String::new(),
+            rules: String::new(),
+            gaps: BTreeMap::new(),
         }
     }
 }
@@ -129,6 +158,8 @@ pub struct Scene {
     pub status: Status,
     /// Fiches ajoutées à la main ; celles citées dans le texte sont détectées seules.
     pub cards: Vec<Id>,
+    /// Remplace le degré du projet pour cette scène.
+    pub freedom: Option<Freedom>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -146,6 +177,9 @@ pub struct Card {
     pub image: Option<Id>,
     #[serde(default)]
     pub links: Vec<Link>,
+    /// Remplace le degré du projet pour cette fiche.
+    #[serde(default)]
+    pub freedom: Option<Freedom>,
 }
 
 /// Relation dirigée entre deux fiches : « self est `label` de/pour `to` ».
@@ -245,6 +279,15 @@ impl Trashed {
 }
 
 impl Project {
+    /// Id commun à toutes les copies de ce projet.
+    pub fn root(&self) -> &str {
+        if self.origin.is_empty() {
+            &self.id
+        } else {
+            &self.origin
+        }
+    }
+
     pub fn card(&self, id: &str) -> Option<&Card> {
         self.cards.iter().find(|c| c.id == id)
     }
@@ -303,6 +346,7 @@ impl Project {
             tags: vec![],
             image: None,
             links: vec![],
+            freedom: None,
         });
         id
     }

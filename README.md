@@ -1,4 +1,4 @@
-> Ce dépôt contient aussi **[Trame](trame/)**, une app de téléphone en Rust pour concevoir histoires, jeux et films.
+> Ce dépôt contient aussi **[Trame](trame/)**, une app Android et Windows en Rust pour concevoir histoires, jeux et films.
 
 # NMika — correction d'exercices de géométrie de l'espace, sans approximation
 

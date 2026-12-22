@@ -420,13 +420,29 @@ pub fn BoardScreen(id: Id) -> impl IntoView {
             change(&mut |b| if let Some(n) = b.nodes.iter_mut().find(|n| n.id == i) { f(n) });
         }
     };
-    let delete = move |_| {
+    let drop_sel = move || {
         if let Some(t) = sel.get_untracked() {
             checkpoint();
             change(&mut |b| remove(b, &t));
             sel.set(None);
         }
     };
+    let delete = move |_| drop_sel();
+    // Raccourcis d'ordinateur, sauf pendant la saisie d'un texte ou dans une feuille ouverte.
+    let keys = window_event_listener(leptos::ev::keydown, move |e| {
+        let typing = document().active_element().is_some_and(|x| matches!(x.tag_name().as_str(), "INPUT" | "TEXTAREA"));
+        if typing || document().query_selector(".sheet").ok().flatten().is_some() {
+            return;
+        }
+        match (e.key().to_lowercase().as_str(), e.ctrl_key() || e.meta_key(), e.shift_key()) {
+            ("z", true, false) => travel(past, future),
+            ("z", true, true) | ("y", true, _) => travel(future, past),
+            ("delete" | "backspace", false, _) => drop_sel(),
+            _ => return,
+        }
+        e.prevent_default();
+    });
+    on_cleanup(move || keys.remove());
     let twin = move |_| {
         let Some(Target::Node(i)) = sel.get_untracked() else { return };
         if let Some(mut n) = peek().and_then(|b| b.nodes.into_iter().find(|n| n.id == i)) {

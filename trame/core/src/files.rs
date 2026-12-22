@@ -1,4 +1,4 @@
-//! Un fichier par clé, dans le dossier privé de l'app.
+//! Un fichier par clé. Partagé par l'app et le connecteur Claude.
 
 use std::fs;
 use std::io::{ErrorKind, Write};

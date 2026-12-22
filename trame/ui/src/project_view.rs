@@ -170,6 +170,7 @@ fn Concept() -> impl IntoView {
         a.with(|p| STATUSES.map(|s| p.scenes().filter(|x| x.status == s).count())).unwrap_or_default()
     });
     let ideas = Memo::new(move |_| a.with(|p| p.ideas.clone()).unwrap_or_default());
+    let open_gaps = Memo::new(move |_| a.with(|p| trame_core::ai::gaps(p).iter().filter(|g| g.choice.is_none()).count()).unwrap_or(0));
     let many = words(kind()).scenes;
     view! {
         <section class="hero">
@@ -193,6 +194,15 @@ fn Concept() -> impl IntoView {
             <p class="note">{move || format!("Avancement des {many}")}</p>
         </Show>
         <section class="pad">
+            <div class="ask">
+                <p>{move || match open_gaps.get() {
+                    0 => "Tout est clair. Votre projet est prêt pour l'IA.".to_string(),
+                    1 => "Il reste une zone floue dans votre projet.".to_string(),
+                    n => format!("{n} zones floues attendent votre imagination."),
+                }}</p>
+                <button class="btn" disabled=move || open_gaps.get() == 0 on:click=move |_| a.page(Page::Gaps)>"Y réfléchir"</button>
+                <button class="btn quiet" on:click=move |_| a.page(Page::Ai)>"Avec l'IA"</button>
+            </div>
             <h2>"Idées en vrac"</h2>
             <Show when=move || ideas.with(Vec::is_empty)>
                 <p class="note">"Le bouton + garde une idée ici en deux gestes."</p>

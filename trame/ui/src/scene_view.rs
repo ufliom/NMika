@@ -105,6 +105,8 @@ pub fn SceneScreen(id: Id) -> impl IntoView {
                     <button class="chip" aria-pressed=move || (status.get() == s as usize).to_string() on:click=move |_| set(&|x| x.status = s)>{status_words(s)}</button>
                 }).collect_view()}
             </div>
+            <h3>"Liberté laissée à l'IA"</h3>
+            <crate::ai_view::FreedomRow inherit=true value=Signal::derive(move || a.with(|p| p.scene(&id.get_value()).and_then(|x| x.freedom)).flatten()) on=move |f| set(&|x| x.freedom = f) />
             <div class="rows">
                 <button class="row danger" on:click=move |_| { a.back(); a.delete(&id.get_value()); }>{icon("trash")}<span><b>"Mettre à la corbeille"</b></span></button>
             </div>

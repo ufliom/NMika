@@ -1,3 +1,4 @@
+mod ai_view;
 mod board_view;
 mod card_view;
 mod home;
@@ -70,6 +71,8 @@ fn Root() -> impl IntoView {
             Route::Project(_, page) => match page {
                 Page::Tab(t) => view! { <project_view::ProjectScreen tab=t /> }.into_any(),
                 Page::Search => view! { <project_view::Search /> }.into_any(),
+                Page::Gaps => view! { <ai_view::Gaps /> }.into_any(),
+                Page::Ai => view! { <ai_view::AiScreen /> }.into_any(),
                 Page::Trash => view! { <project_view::Trash /> }.into_any(),
                 Page::Scene(id) => view! { <scene_view::SceneScreen id /> }.into_any(),
                 Page::Card(id) => view! { <card_view::CardScreen id /> }.into_any(),
@@ -83,6 +86,7 @@ fn Root() -> impl IntoView {
             format!("--p:var(--{0});--on-p:var(--on-{0})", if c.is_empty() { "red" } else { &c })
         }>
             {screen}
+            <ai_view::ImportChoice />
             <ToastBar />
         </div>
     }

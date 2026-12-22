@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use trame_core::ai::*;
 use trame_core::board::*;
 use trame_core::export::{self, Format};
 use trame_core::sample::sample;
@@ -97,7 +98,9 @@ fn backup_round_trips_with_a_new_id() {
     let (mut q, imgs) = export::import(&export::render(&p, &images, Format::Backup)).unwrap();
     assert_ne!(p.id, q.id);
     assert_eq!(imgs.keys().collect::<Vec<_>>(), ["img"]);
+    assert_eq!(q.origin, p.id);
     q.id = p.id.clone();
+    q.origin.clear();
     assert_eq!(p, q);
     assert!(export::import("{}").is_err());
     assert!(export::import("pas du json").is_err());
@@ -203,4 +206,69 @@ fn every_board_template_draws_and_relations_stay_in_sync() {
 fn old_or_partial_files_still_open() {
     let p: Project = serde_json::from_str(r#"{"id":"x","title":"T","acts":[{"id":"a","scenes":[{"id":"s"}]}]}"#).unwrap();
     assert_eq!(p.scenes().count(), 1);
+}
+
+#[test]
+fn gaps_follow_answers_and_choices() {
+    let mut p = sample();
+    let all = gaps(&p);
+    let g = all.iter().find(|g| g.title == "Malo" && g.question.contains("veut")).expect("Malo ne veut encore rien");
+    assert!(!all.iter().any(|g| g.title == "Jeanne Le Goff" && g.question.contains("veut")), "déjà rempli");
+    answer(&mut p, &g.key, "Prouver sa valeur");
+    let malo = p.cards.iter().find(|c| c.name == "Malo").unwrap();
+    assert_eq!(malo.fields["want"], "Prouver sa valeur");
+    assert!(!gaps(&p).iter().any(|x| x.key == g.key));
+    let other = gaps(&p)[0].clone();
+    p.gaps.insert(other.key.clone(), GapChoice::Mystery);
+    assert_eq!(gaps(&p)[0].choice, Some(GapChoice::Mystery));
+    answer(&mut p, &other.key, "Réponse");
+    assert!(p.gaps.is_empty(), "répondre annule le choix");
+    // Une clé inconnue (fiche supprimée entre-temps) ne fait rien.
+    answer(&mut p, "f-inconnu-want", "x");
+}
+
+#[test]
+fn brief_states_freedom_mysteries_and_request() {
+    let mut p = sample();
+    p.ask = "Un plan Blender du phare".into();
+    p.rules = "Ne montre jamais Yann".into();
+    p.freedom = Freedom::Faithful;
+    p.cards[2].freedom = Some(Freedom::Free);
+    let g = gaps(&p);
+    p.gaps.insert(g[0].key.clone(), GapChoice::Mystery);
+    p.gaps.insert(g[1].key.clone(), GapChoice::AiDecides);
+    let b = brief(&p);
+    for part in ["Un plan Blender du phare", "Ne montre jamais Yann", "Degré général : Fidèle", "Malo [Libre]", "Jeanne Le Goff → sœur de → Yann", "La montre arrêtée."] {
+        assert!(b.contains(part), "manque : {part}");
+    }
+    assert!(b.contains(&format!("### Mystères voulus : n'y touche pas\n\n- {}", g[0].line())));
+    assert!(b.contains(&format!("### À toi de décider\n\n- {}", g[1].line())));
+    assert!(tokens(&b) > 500);
+}
+
+#[test]
+fn proposals_are_marked_and_never_replace_text() {
+    let mut p = sample();
+    let id = p.cards[0].id.clone();
+    p.cards[0].notes = "À moi".into();
+    let mut x = Proposal { id: "1".into(), target: Some(id), title: "Montre".into(), text: "Elle repart".into(), ..Default::default() };
+    accept(&mut p, &x);
+    assert_eq!(p.cards[0].notes, "À moi\n\nProposé par l'IA (Montre) : Elle repart");
+    x.target = Some("supprimé".into());
+    accept(&mut p, &x);
+    assert_eq!(p.ideas[0].text, "Proposé par l'IA (Montre) : Elle repart");
+}
+
+#[test]
+fn a_project_from_0_1_still_opens() {
+    let p = sample();
+    let mut v = serde_json::to_value(&p).unwrap();
+    for k in ["origin", "freedom", "ask", "rules", "gaps"] {
+        assert!(v.as_object_mut().unwrap().remove(k).is_some());
+    }
+    v["cards"].as_array_mut().unwrap().iter_mut().for_each(|c| drop(c.as_object_mut().unwrap().remove("freedom")));
+    for a in v["acts"].as_array_mut().unwrap() {
+        a["scenes"].as_array_mut().unwrap().iter_mut().for_each(|s| drop(s.as_object_mut().unwrap().remove("freedom")));
+    }
+    assert_eq!(serde_json::from_value::<Project>(v).unwrap(), p);
 }

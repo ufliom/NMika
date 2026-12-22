@@ -12,6 +12,7 @@ pub enum Format {
     Markdown,
     Text,
     Fountain,
+    Brief,
 }
 
 impl Format {
@@ -27,6 +28,7 @@ impl Format {
             Format::Markdown => ("Markdown", "Pour Obsidian, Notion ou un autre éditeur", "md", "text/markdown"),
             Format::Text => ("Texte seul", "Le manuscrit, sans les notes ni les fiches", "txt", "text/plain"),
             Format::Fountain => ("Scénario Fountain", "Pour Final Draft, Highland, Beat…", "fountain", "text/plain"),
+            Format::Brief => ("Dossier pour IA", "Votre projet, vos règles et votre demande", "ia.md", "text/markdown"),
         }
     }
 
@@ -57,10 +59,11 @@ pub fn render(p: &Project, images: &BTreeMap<Id, String>, f: Format) -> String {
         Format::Markdown => markdown(p),
         Format::Text => text(p),
         Format::Fountain => fountain(p),
+        Format::Brief => crate::ai::brief(p),
     }
 }
 
-/// Lit une sauvegarde. Le projet reçoit un nouvel id pour ne jamais écraser l'original.
+/// Lit une sauvegarde. Le projet reçoit un nouvel id : remplacer l'ancienne copie est une décision de l'utilisateur.
 pub fn import(json: &str) -> Result<(Project, BTreeMap<Id, String>), String> {
     let b: Backup = serde_json::from_str(json).map_err(|_| "Ce fichier n'est pas une sauvegarde Trame.".to_string())?;
     if b.trame > FORMAT {
@@ -71,6 +74,7 @@ pub fn import(json: &str) -> Result<(Project, BTreeMap<Id, String>), String> {
         return Err("Cette sauvegarde contient une image illisible.".into());
     }
     let mut project = b.project;
+    project.origin = project.root().to_string();
     project.id = new_id();
     Ok((project, b.images))
 }
@@ -97,11 +101,11 @@ pub fn safe_name(s: &str) -> String {
     }
 }
 
-fn title(p: &Project) -> &str {
+pub(crate) fn title(p: &Project) -> &str {
     or(&p.title, "Sans titre")
 }
 
-fn or<'a>(s: &'a str, d: &'a str) -> &'a str {
+pub(crate) fn or<'a>(s: &'a str, d: &'a str) -> &'a str {
     if s.trim().is_empty() {
         d
     } else {
@@ -110,7 +114,7 @@ fn or<'a>(s: &'a str, d: &'a str) -> &'a str {
 }
 
 /// Champs remplis d'une fiche ou du concept, dans l'ordre du modèle.
-fn filled<'a>(fields: Vec<Field>, v: &'a BTreeMap<String, String>) -> Vec<(&'static str, &'a str)> {
+pub(crate) fn filled<'a>(fields: Vec<Field>, v: &'a BTreeMap<String, String>) -> Vec<(&'static str, &'a str)> {
     fields
         .into_iter()
         .filter_map(|f| v.get(f.key).map(|x| (f.label, x.trim())))
@@ -118,7 +122,7 @@ fn filled<'a>(fields: Vec<Field>, v: &'a BTreeMap<String, String>) -> Vec<(&'sta
         .collect()
 }
 
-fn relations_text(p: &Project, c: &Card) -> Vec<String> {
+pub(crate) fn relations_text(p: &Project, c: &Card) -> Vec<String> {
     let name = |id: &str| p.card(id).map(|c| or(&c.name, "Sans nom").to_string()).unwrap_or_default();
     p.relations(&c.id)
         .into_iter()

@@ -5,6 +5,7 @@ use gloo_timers::future::TimeoutFuture;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use std::collections::BTreeMap;
+use trame_core::ai::Proposal;
 use trame_core::export::{self, Format};
 use trame_core::*;
 use wasm_bindgen::{JsCast, JsValue};
@@ -26,6 +27,8 @@ pub enum Page {
     Board(Id),
     Search,
     Trash,
+    Gaps,
+    Ai,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,6 +47,8 @@ impl Route {
             (Some("planches"), _) => Page::Tab(Tab::Boards),
             (Some("recherche"), _) => Page::Search,
             (Some("corbeille"), _) => Page::Trash,
+            (Some("questions"), _) => Page::Gaps,
+            (Some("ia"), _) => Page::Ai,
             (Some("s"), Some(x)) => Page::Scene(x.into()),
             (Some("f"), Some(x)) => Page::Card(x.into()),
             (Some("b"), Some(x)) => Page::Board(x.into()),
@@ -63,6 +68,8 @@ impl Route {
                     Page::Tab(Tab::Boards) => "-planches".into(),
                     Page::Search => "-recherche".into(),
                     Page::Trash => "-corbeille".into(),
+                    Page::Gaps => "-questions".into(),
+                    Page::Ai => "-ia".into(),
                     Page::Scene(x) => format!("-s-{x}"),
                     Page::Card(x) => format!("-f-{x}"),
                     Page::Board(x) => format!("-b-{x}"),
@@ -79,7 +86,7 @@ impl Route {
                     Page::Scene(_) => Tab::Story,
                     Page::Card(_) => Tab::World,
                     Page::Board(_) => Tab::Boards,
-                    Page::Search | Page::Trash => Tab::Concept,
+                    Page::Search | Page::Trash | Page::Gaps | Page::Ai => Tab::Concept,
                     Page::Tab(_) => return Route::Home,
                 };
                 Route::Project(id.clone(), Page::Tab(tab))
@@ -92,6 +99,8 @@ impl Route {
 #[derive(Clone, PartialEq)]
 pub struct Meta {
     pub id: Id,
+    /// Id commun aux copies du même projet sur plusieurs appareils.
+    pub root: Id,
     pub title: String,
     pub kind: ProjectKind,
     pub color: String,
@@ -105,6 +114,7 @@ impl From<&Project> for Meta {
     fn from(p: &Project) -> Meta {
         Meta {
             id: p.id.clone(),
+            root: p.root().to_string(),
             title: p.title.clone(),
             kind: p.kind,
             color: p.color.clone(),
@@ -114,6 +124,14 @@ impl From<&Project> for Meta {
             boards: p.boards.len(),
         }
     }
+}
+
+#[derive(Clone, PartialEq)]
+pub struct Incoming {
+    pub project: Project,
+    pub images: BTreeMap<Id, String>,
+    /// Copie déjà présente sur cet appareil.
+    pub twin: Meta,
 }
 
 #[derive(Clone)]
@@ -133,6 +151,8 @@ pub struct App {
     pub urls: RwSignal<BTreeMap<Id, String>>,
     pub route: RwSignal<Route>,
     pub toast: RwSignal<Option<Toast>>,
+    /// Sauvegarde lue, en attente de « remplacer » ou « garder les deux ».
+    pub incoming: RwSignal<Option<Incoming>>,
     /// Change à chaque modification ; sert à n'enregistrer qu'après une pause.
     edits: StoredValue<u64>,
     saved: StoredValue<u64>,
@@ -166,6 +186,7 @@ impl App {
             urls: RwSignal::new(BTreeMap::new()),
             route: RwSignal::new(Route::parse(&location().hash().unwrap_or_default())),
             toast: RwSignal::new(None),
+            incoming: RwSignal::new(None),
             edits: StoredValue::new(0),
             saved: StoredValue::new(0),
             toasts: StoredValue::new(0),
@@ -380,8 +401,10 @@ impl App {
         self.project.set(None);
         self.metas.update(|m| m.retain(|x| x.id != id));
         self.say("Projet supprimé");
-        for k in store::keys(&format!("a/{id}/")).await.unwrap_or_default() {
-            let _ = store::del(&k).await;
+        for prefix in [format!("a/{id}/"), format!("r/{id}/")] {
+            for k in store::keys(&prefix).await.unwrap_or_default() {
+                let _ = store::del(&k).await;
+            }
         }
     }
 
@@ -436,11 +459,60 @@ impl App {
     pub async fn import(self, file: web_sys::File) {
         let text = JsFuture::from(file.text()).await.ok().and_then(|t| t.as_string()).unwrap_or_default();
         match export::import(&text) {
-            Ok((p, images)) => {
-                let id = self.add_project(p, images).await;
-                self.go(Route::Project(id, Page::Tab(Tab::Concept)));
+            Ok((project, images)) => {
+                let twin = self.metas.with_untracked(|m| m.iter().find(|m| m.root == project.root()).cloned());
+                match twin {
+                    Some(twin) => self.incoming.set(Some(Incoming { project, images, twin })),
+                    None => self.open_import(project, images).await,
+                }
             }
             Err(e) => self.say(e),
+        }
+    }
+
+    async fn open_import(self, p: Project, images: BTreeMap<Id, String>) {
+        let id = self.add_project(p, images).await;
+        self.go(Route::Project(id, Page::Tab(Tab::Concept)));
+    }
+
+    /// Termine un import en attente. Remplacer garde l'id local, donc les propositions déjà reçues.
+    pub async fn finish_import(self, replace: bool) {
+        let Some(Incoming { mut project, images, twin }) = self.incoming.get_untracked() else { return };
+        self.incoming.set(None);
+        if replace {
+            // Une sauvegarde en attente de l'ancienne copie écraserait la nouvelle.
+            self.saved.set_value(self.edits.get_value());
+            self.project.set(None);
+            project.id = twin.id.clone();
+            self.metas.update(|m| m.retain(|x| x.id != twin.id));
+        } else {
+            // Deux copies distinctes : elles ne doivent plus être confondues ensuite.
+            project.origin = project.id.clone();
+        }
+        self.open_import(project, images).await;
+    }
+
+    // --- Propositions de l'IA (déposées par le connecteur, sur ordinateur) ---
+
+    pub async fn proposals(self) -> Vec<Proposal> {
+        let Some(pid) = self.peek(|p| p.id.clone()) else { return vec![] };
+        let mut out = vec![];
+        for k in store::keys(&format!("r/{pid}/")).await.unwrap_or_default() {
+            if let Some(x) = store::get(&k).await.ok().flatten().and_then(|s| serde_json::from_str(&s).ok()) {
+                out.push(x);
+            }
+        }
+        out
+    }
+
+    pub async fn close_proposal(self, x: Proposal, keep: bool) {
+        let Some(pid) = self.peek(|p| p.id.clone()) else { return };
+        if keep {
+            self.mutate(|p| trame_core::ai::accept(p, &x));
+            self.flush().await;
+        }
+        if let Err(e) = store::del(&format!("r/{pid}/{}", x.id)).await {
+            self.say(format!("Proposition non retirée : {e}"));
         }
     }
 

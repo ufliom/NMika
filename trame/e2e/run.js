@@ -126,6 +126,11 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm:
       await p.fill('#node-text', 'monte sur');
       await p.click('.sheet [aria-label=Fermer]');
       assert.match(await nodes().innerHTML(), /monte sur/);
+      // Clavier : supprimer la flèche choisie, puis annuler et rétablir.
+      const arrow = async () => /monte sur/.test(await nodes().innerHTML());
+      await p.keyboard.press('Delete'); assert.equal(await arrow(), false);
+      await p.keyboard.press('Control+z'); assert.equal(await arrow(), true);
+      await p.keyboard.press('Control+y'); assert.equal(await arrow(), false);
       await back();
     },
     async 'image réduite et affichée'() {
@@ -135,6 +140,47 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm:
       await p.setInputFiles('.face input', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png.split(',')[1], 'base64') });
       await p.waitForFunction(() => document.querySelector('.face img')?.naturalWidth === 1280);
       await back();
+    },
+    async 'zones floues : répondre, déléguer, garder le mystère'() {
+      await tab('Concept');
+      await p.click('text=Y réfléchir');
+      const q1 = await p.textContent('.gap h2');
+      await p.fill('#gap', 'Apprendre à laisser partir');
+      await p.click('text=Garder ma réponse');
+      const q2 = await p.textContent('.gap h2');
+      assert.notEqual(q1, q2);
+      await p.click("text=C'est un mystère");
+      const q3 = await p.textContent('.gap h2');
+      await p.click("text=L'IA décide");
+      assert.equal(await p.locator('.rows .row').count(), 2);
+      await back();
+      await p.click(".ask >> text=Avec l'IA");
+      await p.fill('#ask', 'Une île volante dans Blender');
+      await p.click('.chip:has-text("Fidèle")');
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await p.click('text=Copier le dossier');
+      const md = await p.evaluate(() => navigator.clipboard.readText());
+      for (const x of ['Une île volante dans Blender', 'Degré général : Fidèle', 'Apprendre à laisser partir', q2, q3]) assert.ok(md.includes(x), x);
+      assert.ok(md.indexOf(q2) < md.indexOf('À toi de décider') && md.indexOf('À toi de décider') < md.indexOf(q3));
+      await back();
+    },
+    async "proposition de l'IA : gardée avec sa mention"() {
+      // Même format que ce qu'écrit le connecteur Claude.
+      await p.evaluate(() => new Promise((ok, no) => {
+        const pid = location.hash.split('-')[1];
+        const r = indexedDB.open('trame');
+        r.onsuccess = () => {
+          const t = r.result.transaction('kv', 'readwrite');
+          t.objectStore('kv').put(JSON.stringify({ id: 'x1', title: 'Voile', text: 'La baleine porte une voile' }), `r/${pid}/x1`);
+          t.oncomplete = () => { r.result.close(); ok(); }; t.onerror = no;
+        };
+      }));
+      await p.click(".ask >> text=Avec l'IA");
+      await p.click('.proposals >> text=Garder');
+      await p.waitForFunction(() => !document.querySelector('.proposals'));
+      await back();
+      await p.waitForSelector(".idea:has-text(\"Proposé par l'IA (Voile) : La baleine\")");
+      await tab('Univers');
     },
     async 'tout est encore là après fermeture'() {
       await saved();
@@ -158,7 +204,14 @@ const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm:
       await p.click('[aria-label="Tous les projets"]');
       await p.waitForSelector('.cover');
       const n = await p.locator('.cover').count();
+      // Même projet : remplacer ne crée pas de doublon, garder les deux en crée un.
       await p.setInputFiles('.brand input', f);
+      await p.click('text=Remplacer par la sauvegarde');
+      await p.waitForSelector('.hero');
+      await p.click('[aria-label="Tous les projets"]');
+      assert.equal(await p.locator('.cover').count(), n);
+      await p.setInputFiles('.brand input', f);
+      await p.click('text=Garder les deux');
       await p.waitForSelector('.hero');
       await tab('Univers');
       await p.waitForFunction(() => document.querySelector('.card img')?.naturalWidth === 1280);

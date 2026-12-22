@@ -1,15 +1,17 @@
 //! Coque de l'app : fenêtre, stockage et export de fichiers. Tout le reste est dans `ui` et `core`.
 
-mod files;
-
 use std::io::Write;
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::{FsExt, OpenOptions};
+use trame_core::files;
 
+/// Téléphone : dossier privé. Ordinateur : `Documents/Trame`, que lit aussi le connecteur Claude.
 fn dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("data"))
+    let path = app.path();
+    let dir = if cfg!(mobile) { path.app_data_dir().map(|d| d.join("data")) } else { path.document_dir().map(|d| d.join("Trame")) };
+    dir.map_err(|e| e.to_string())
 }
 
 // Commandes synchrones : elles s'exécutent dans l'ordre d'appel, donc une

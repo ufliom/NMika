@@ -44,6 +44,8 @@ dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 18px;mar
 .bu{max-width:min(86%,54ch);padding:11px 16px;border-radius:18px;background:var(--carte);align-self:flex-start;border-bottom-left-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}.bu.moi{align-self:flex-end;background:var(--mur);color:#fff;border-radius:18px 18px 4px 18px}.bu.pense{color:var(--doux);font-style:italic}
 .dire{border-top:1px solid var(--trait);padding:12px max(16px,2.500vw);display:grid;gap:10px}.dire textarea{min-height:64px;max-height:30vh}
 .err{background:light-dark(#ffe3df,#54211f);padding:12px 14px;border-radius:10px;display:grid;gap:8px;justify-items:start}
+#etat{font-weight:700;text-align:center;max-width:none}.micro{justify-content:center}#bmic{min-width:min(260px,70%);min-height:64px;font-size:20px;border-radius:32px}#bmic.on{background:var(--jaune);color:#161a3a}.ecrit{flex-wrap:nowrap;align-items:end}.dire .ecrit textarea{flex:1;min-height:48px}
+.lui{position:relative}#son{position:absolute;top:12px;right:12px;width:40px;height:40px;pointer-events:none}#visage.parle .face{box-shadow:0 0 0 6px var(--jaune);animation:voix .5s infinite alternate}@keyframes voix{to{box-shadow:0 0 0 11px #ffd24a77}}
 /* débrief */
 .res{background:var(--mur);color:#fff;padding:24px max(16px,3vw)}.res>div{max-width:1120px;margin:auto;display:flex;gap:22px;align-items:center}.res .face{width:110px;border-radius:16px;flex:none}
 blockquote{margin:0;font-size:20px;line-height:1.35;font-weight:500}

@@ -14,7 +14,9 @@ const faux = () => {
     return { seg: ['club de sport', 'école', 'librairie', 'mairie'], probs: ['perd du temps', 'a été déçu', 'repousse depuis des mois'] };
   };
   const doc = k => ({ get: async () => ({ exists: k in store, data: () => store[k], metadata: { fromCache: false } }), set: async d => { store[k] = JSON.parse(JSON.stringify(d)); sessionStorage.db = JSON.stringify(store); } });
-  const caps = { sample: Object.assign(async () => { }, { json }), db: { doc }, user: { id: async () => 'u1' }, tts: { speak: async () => { }, stop() { } }, dictation: { start: async () => { }, stop: async () => { }, onPartial() { }, onFinal() { }, onState() { } } };
+  const vt = [], vd = []; let partiel, final;
+  const caps = { sample: Object.assign(async () => { }, { json }), db: { doc }, user: { id: async () => 'u1' }, tts: { speak: async t => { (window.lu = window.lu || []).push(t); vt.forEach(f => f({ state: 'speaking' })); setTimeout(() => vt.forEach(f => f({ state: 'idle' })), 30); }, stop: async () => { }, onState: f => vt.push(f), soundButton: async () => false },
+    dictation: { start: async () => { if (window.refus) throw { code: 'not_granted' }; vd.forEach(f => f({ state: 'listening' })); setTimeout(() => partiel({ text: 'bonjour comment' }), 20); }, stop: async () => { final({ text: ' bonjour comment vous faites aujourd\'hui' }); vd.forEach(f => f({ state: 'idle', reason: 'stopped' })); }, onPartial: f => partiel = f, onFinal: f => final = f, onState: f => vd.push(f) } };
   window.claude = { use: async n => caps[n] || null };
 };
 (async () => {
@@ -30,7 +32,12 @@ const faux = () => {
     await shot('titre'); await va('vue:creer'); await p.fill('#n-nom', 'Alex'); await shot('creer'); await p.click('#f-creer .p'); await p.waitForSelector('.bois'); await shot('bureau'); await va('vue:reglages'); await va('muet'); await chez();
     await va('tuto'); await p.waitForSelector('#dire'); await shot('conv');
     await p.evaluate(() => casser(1)); await p.fill('#dire', 'Texte à garder'); await p.click('#benv'); await p.waitForSelector('[data-a=renvoyer]'); assert.equal(await p.inputValue('#dire'), 'Texte à garder'); // panne : rien n'est perdu
-    assert.equal(await p.locator('.bu').count(), 1); await parle(); assert.equal(await p.locator('blockquote b').count(), 0); await shot('debrief');
+    assert.equal(await p.locator('.bu').count(), 1); // voix : la réplique est lue, on parle, on finit, ça part
+    assert((await p.evaluate(() => lu)).some(x => x.startsWith('Allô oui, Karim'))); await p.fill('#dire', ''); await p.click('#bmic'); await p.waitForFunction(() => document.querySelector('#dire').value === 'bonjour comment'); assert.equal(await p.innerText('#bmic'), 'J\'ai fini'); await shot('micro');
+    await p.click('#bann'); await p.waitForFunction(() => document.querySelector('#bmic').textContent === 'Parler' && !document.querySelector('#dire').value);
+    const l0 = await p.evaluate(() => lu.length); await p.click('#bmic'); await p.click('#bmic'); await p.waitForFunction(() => document.querySelectorAll('.bu:not(#pense):not(#envoi)').length === 3); assert.equal(await p.locator('.bu.moi').innerText(), 'bonjour comment vous faites aujourd\'hui'); assert.equal(await p.evaluate(() => lu.length), l0 + 1);
+    await p.evaluate(() => refus = 1); await p.click('#bmic'); await p.waitForFunction(() => !document.querySelector('#bmic')); // micro refusé : le clavier reste
+    await parle(); assert.equal(await p.locator('blockquote b').count(), 0); await shot('debrief');
     await va('rejouer'); await p.waitForSelector('#dire'); await va('raccrocher'); await p.waitForSelector('.res'); await va('vue:bureau');
     const vus = new Set(); let jours = 0;
     for (let i = 0; i < 900 && !(vus.has('payee') && (vus.has('extra') || jours > 14)); i++) {

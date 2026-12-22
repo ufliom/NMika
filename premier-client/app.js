@@ -41,11 +41,38 @@ const erreur = e => ERR[e && e.code] || "La réponse n'est pas arrivée correcte
 
 /* ---------- sons et voix ---------- */
 let ac; function sonne() { if (S.muet) return; try { ac = ac || new AudioContext(); [0, .45].forEach(d => [440, 480].forEach(f => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + d; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t + .02); g.gain.setValueAtTime(.05, t + .3); g.gain.linearRampToValueAtTime(0, t + .35); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .4); })); } catch (e) {} }
-function dit(p, t) { if (tts && S.voix) tts.speak(t, { voice: ['buttery', 'airy', 'glassy', 'rounded'][p.face % 4] }).catch(e => { if (e && e.code === 'not_granted') { tts = null; dessine(); } }); }
-async function micro() {
-  if (!dict) return; if (ecoute) { dict.stop().catch(() => {}); return; }
-  const z = $('dire'); base = z.value ? z.value.trim() + ' ' : ''; if (tts) try { tts.stop(); } catch (e) {}
-  dict.start().catch(e => { if (e && e.code === 'not_granted') { dict = null; dessine(); toast('Micro refusé. Tu peux tout faire au clavier.'); } });
+const voixOn = () => S.voix !== false; // la voix est active d'office
+let parleEux = false, sonPlateforme = false, sonOn = false;
+function dit(p, t) {
+  if (!tts || !voixOn() || (sonPlateforme && !sonOn)) return;
+  tts.speak(t, { voice: ['buttery', 'airy', 'glassy', 'rounded'][p.face % 4], language: 'fr' }).catch(e => {
+    const c = e && e.code; if (c === 'not_granted' || c === 'unavailable') { tts = null; parleEux = false; if (V.n === 'conv' && !occupe) dessine(); toast('La voix n\'est pas disponible. Le texte reste à l\'écran.'); }
+    if (c === 'rate_limited' || c === 'upstream_error') toast('La voix a coupé. Lis la réplique à l\'écran.');
+  });
+}
+const tais = () => { if (tts) tts.stop().catch(() => {}); };
+/* met à jour l'état de l'appel sans redessiner (le texte en cours de dictée est gardé) */
+function etatAppel() {
+  if (V.n !== 'conv' || !S.cur || !$('etat')) return; const n = S.cur.p.prenom, b = $('bmic'), z = $('visage');
+  $('etat').textContent = occupe ? `${n} réfléchit…` : ecoute ? 'Je t\'écoute. Prends ton temps.' : parleEux ? `${n} parle…` : dict ? 'À toi. Appuie, puis parle.' : 'À toi. Pour parler, touche le micro de ton clavier.';
+  if (z) z.classList.toggle('parle', parleEux);
+  if (b) { b.textContent = ecoute ? 'J\'ai fini' : 'Parler'; b.classList.toggle('on', ecoute); b.disabled = occupe; $('bann').hidden = !ecoute; }
+}
+/* le micro doit s'ouvrir directement dans le clic, sans rien attendre avant */
+function micro() {
+  if (!dict || occupe) return;
+  if (ecoute) return finDictee(true);
+  const z = $('dire'); base = z.value ? z.value.trim() + ' ' : ''; $('err').innerHTML = ''; tais();
+  dict.start({ language: 'fr' }).catch(e => {
+    const c = e && e.code; if (c === 'stopped') return;
+    if (c === 'not_granted' || c === 'unavailable') { dict = null; if (V.n === 'conv' && !occupe) dessine(); return toast('Micro indisponible ou refusé. Écris ta réponse, ou utilise le micro de ton clavier.'); }
+    toast(c === 'dismissed' ? 'Autorise le micro pour pouvoir parler.' : 'Le micro n\'a pas démarré. Réessaie.');
+  });
+}
+async function finDictee(envoie) {
+  const c = S.cur; try { await dict.stop(); } catch (e) {} if (S.cur !== c || V.n !== 'conv' || occupe) return; const z = $('dire');
+  if (!envoie) { z.value = D.dire = base = ''; return; }
+  if (z.value.trim()) parle(z.value); else toast('Je n\'ai rien entendu. Réessaie.');
 }
 
 /* ---------- morceaux d'affichage ---------- */
@@ -149,8 +176,8 @@ ${S.debriefs.length ? `<section><h2>Derniers débriefs</h2><div class="liste">${
   },
   conv() {
     const c = S.cur, p = c.p, k = E.KINDS[c.kind], H = T.indices[c.kind];
-    return `<div class="conv"><aside class="lui"><div id="visage">${A.face(p, c.humeur)}</div><div><h2>${esc(moi(p))}</h2><p>${esc(p.firme)}</p><p style="margin-top:8px"><b>${k.nom}.</b> ${k.but}</p></div>${c.indices ? `<p class="indice">${H.slice(0, c.indices).map(esc).join('<br><br>')}</p>` : ''}<div class="rang">${btn('indice', c.indices >= H.length ? 'Plus d\'indice' : 'Pause, un indice', '', c.indices >= H.length ? 'Tu les as tous' : '')}${btn('raccrocher', c.kind === 'rdv' || c.kind === 'visite' ? 'Prendre congé' : 'Raccrocher')}${tts ? btn('voix', S.voix ? 'Couper la voix' : 'Activer la voix') : ''}</div></aside>
-<div class="fil"><div class="bulles" id="bulles" aria-live="polite">${c.turns.map(t => `<div class="bu ${t.q}">${fr(t.t)}</div>`).join('')}</div><form class="dire" id="f-dire"><div id="err"></div><label for="dire" class="pt">Ta réponse</label><textarea id="dire" maxlength="1500" placeholder="Écris comme tu parlerais. Une ou deux phrases suffisent."></textarea><div class="rang">${dict ? '<button type="button" class="b" data-a="micro" id="bmic">Dicter</button>' : ''}<button class="b p pousse" id="benv">Dire</button></div></form></div></div>`;
+    return `<div class="conv"><aside class="lui"><div id="visage">${A.face(p, c.humeur)}</div><div><h2>${esc(moi(p))}</h2><p>${esc(p.firme)}</p><p style="margin-top:8px"><b>${k.nom}.</b> ${k.but}</p></div>${c.indices ? `<p class="indice">${H.slice(0, c.indices).map(esc).join('<br><br>')}</p>` : ''}<div class="rang">${btn('indice', c.indices >= H.length ? 'Plus d\'indice' : 'Pause, un indice', '', c.indices >= H.length ? 'Tu les as tous' : '')}${btn('raccrocher', c.kind === 'rdv' || c.kind === 'visite' ? 'Prendre congé' : 'Raccrocher')}${tts ? (voixOn() ? btn('reecouter', 'Réécouter') : '') + (sonPlateforme ? '' : btn('voix', voixOn() ? 'Couper la voix' : 'Activer la voix')) : ''}</div><span id="son"></span></aside>
+<div class="fil"><div class="bulles" id="bulles" aria-live="polite">${c.turns.map(t => `<div class="bu ${t.q}">${fr(t.t)}</div>`).join('')}</div><form class="dire" id="f-dire"><div id="err"></div><p id="etat" role="status"></p>${dict ? '<div class="rang micro"><button type="button" class="b p" data-a="micro" id="bmic">Parler</button><button type="button" class="b" data-a="annuler" id="bann" hidden>Effacer</button></div>' : ''}<div class="rang ecrit"><textarea id="dire" aria-label="Ta réponse" maxlength="1500" placeholder="${dict ? 'Ou écris ici' : 'Écris comme tu parlerais'}"></textarea><button class="b ${dict ? '' : 'p'}" id="benv">Envoyer</button></div></form></div></div>`;
   },
   debrief() {
     const o = X.deb, d = o.d, c = o.c;
@@ -165,7 +192,7 @@ ${d ? `<div class="deux"><section>${d.citation ? `<h2>Ce qui a marché</h2><bloc
 <div class="deux"><section><h2>Compétences</h2>${dif.map(([k, d, v]) => `<div class="note"><b>${E.SKILLS[k]}</b>${pts(v)}<small>${S.skills[k].length < 4 ? 'Pas assez de notes pour voir une évolution' : d > .3 ? 'En progrès' : d < -.3 ? 'En baisse' : 'Stable'}</small></div>`).join('') || '<p>Aucune conversation analysée.</p>'}</section><section class="cle"><h2>À garder pour la suite</h2>${best ? `<p><b>Ton appui :</b> ${E.SKILLS[best[0]].toLowerCase()}.</p><p><b>Ton prochain chantier :</b> ${E.SKILLS[bas[0]].toLowerCase()}.</p>` : ''}<p>Missions faites dans la vraie vie : ${Object.values(S.missions).filter(x => x.ok).length}. C'est le chiffre qui compte le plus.</p></section></div><p>Gagner ici ne prédit pas tes revenus réels. Le jeu simplifie le marché, le temps et les gens.</p><div class="rang">${btn('vue:creer', 'Nouvelle partie', 'p')}${btn('vue:entrainement', 'Continuer les exercices')}</div>`);
   },
   reglages() {
-    return page('Réglages et règles', `<section><h2>Partie</h2><p>${({ compte: 'Ta partie est enregistrée sur ton compte Claude, en privé.', local: 'Ta partie est enregistrée sur cet appareil seulement.', erreur: 'Le dernier enregistrement en ligne a échoué. Une copie reste sur cet appareil.' })[sauveInfo]} Tu as fait ${S.conv || 0} demandes à Claude : une par réplique, une par débrief.</p><div class="rang">${btn('muet', S.muet ? 'Activer la sonnerie' : 'Couper la sonnerie')}${tts ? btn('voix', S.voix ? 'Couper la voix' : 'Faire parler les personnages') : ''}${btn('vue:titre', 'Écran d\'accueil')}</div>${tts ? '' : '<p class="pt">La voix des personnages n\'est pas disponible dans cette fenêtre.</p>'}</section>
+    return page('Réglages et règles', `<section><h2>Partie</h2><p>${({ compte: 'Ta partie est enregistrée sur ton compte Claude, en privé.', local: 'Ta partie est enregistrée sur cet appareil seulement.', erreur: 'Le dernier enregistrement en ligne a échoué. Une copie reste sur cet appareil.' })[sauveInfo]} Tu as fait ${S.conv || 0} demandes à Claude : une par réplique, une par débrief.</p><div class="rang">${btn('muet', S.muet ? 'Activer la sonnerie' : 'Couper la sonnerie')}${tts ? btn('voix', voixOn() ? 'Couper la voix' : 'Faire parler les personnages') : ''}${btn('vue:titre', 'Écran d\'accueil')}</div>${tts ? '' : '<p class="pt">La voix des personnages n\'est pas disponible dans cette fenêtre.</p>'}</section>
 <section><h2>Les règles françaises du jeu</h2><p>Vérifiées en ${E.REGLES.date}, et simplifiées. Contrôle toujours avant de les appliquer pour de vrai.</p><dl style="grid-template-columns:minmax(0,1fr)">${E.REGLES.lignes.map(l => `<div><dt><b>${l[0]}</b></dt><dd>${l[1]}</dd></div>`).join('')}</dl></section>`);
   }
 };
@@ -179,7 +206,8 @@ function dessine() {
   if (!S && !['titre', 'creer'].includes(V.n)) V = { n: 'titre' }; if (V.n === 'conv' && !S.cur) V = { n: 'bureau' }; if (V.n === 'debrief' && !X.deb) V = { n: 'bureau' }; if (V.n === 'facture' && !X.fac && !S.ctr.some(t => t.id === +V.id && t.st === 'afact')) V = { n: 'bureau' };
   app.innerHTML = VUES[V.n](V.id); app.style.height = V.n === 'conv' || V.n === 'titre' ? '100%' : '';
   app.querySelectorAll('input[id],textarea[id],select[id]').forEach(e => { if (e.id in D) e.type === 'checkbox' ? e.checked = D[e.id] : e.type !== 'radio' && (e.value = D[e.id]); });
-  if (V.n === 'conv') { const b = $('bulles'); b.scrollTop = b.scrollHeight; if (matchMedia('(hover:hover)').matches) $('dire').focus(); if (occupe) attend(); }
+  if (V.n === 'conv') { const b = $('bulles'); b.scrollTop = b.scrollHeight; if (matchMedia('(hover:hover)').matches) (dict ? $('bmic') : $('dire')).focus(); if (occupe) attend(); etatAppel(); if (tts && tts.soundButton) tts.soundButton($('son'), { tone: 'dark' }).then(x => { if (x !== sonPlateforme) { sonPlateforme = x; if (V.n === 'conv' && !occupe) dessine(); } }).catch(() => {}); }
+  else if (sonPlateforme && tts) tts.soundButton(null).catch(() => {});
 }
 const va = (n, id) => { V = { n, id }; dessine(); scrollTo(0, 0); };
 const oublie = pre => Object.keys(D).forEach(k => k.startsWith(pre) && delete D[k]);
@@ -195,7 +223,7 @@ function appelle(id, kind, how, sujet) {
   if (r.ok) return how === 'appel' ? setTimeout(() => ouvre(kind, id, sujet), S.muet ? 0 : 700) : ouvre(kind, id, sujet);
   toast(how === 'appel' ? 'Ça sonne dans le vide. Réessaie un autre jour.' : 'Il n\'y a personne sur place aujourd\'hui.'); dessine();
 }
-function attend() { if (!$('pense')) $('bulles').insertAdjacentHTML('beforeend', `<div class="bu pense" id="pense">${esc(S.cur.p.prenom)} réfléchit…</div>`); $('benv').disabled = true; $('dire').readOnly = true; const b = $('bulles'); b.scrollTop = b.scrollHeight; }
+function attend() { if (!$('pense')) $('bulles').insertAdjacentHTML('beforeend', `<div class="bu pense" id="pense">${esc(S.cur.p.prenom)} réfléchit…</div>`); $('benv').disabled = true; $('dire').readOnly = true; etatAppel(); const b = $('bulles'); b.scrollTop = b.scrollHeight; }
 async function parle(t) {
   const c = S.cur; t = t.trim(); if (!t || occupe) return; if (ecoute && dict) dict.stop().catch(() => {});
   occupe = true; $('err').innerHTML = ''; $('bulles').insertAdjacentHTML('beforeend', `<div class="bu moi" id="envoi">${esc(t)}</div>`); attend();
@@ -204,11 +232,11 @@ async function parle(t) {
     if (V.n !== 'conv') return; const der = c.turns[c.turns.length - 1].t; dit(c.p, der);
     if (c.fin) { dessine(); $('f-dire').innerHTML = `<div class="rang"><p>La conversation est finie.</p>${btn('finir', 'Voir le résultat', 'p pousse')}</div>`; } else dessine();
   } catch (e) {
-    if (S.cur !== c) return; occupe = false; if (V.n !== 'conv') return; ['envoi', 'pense'].forEach(i => $(i) && $(i).remove()); $('benv').disabled = false; $('dire').readOnly = false; $('dire').value = D.dire = t;
+    if (S.cur !== c) return; occupe = false; if (V.n !== 'conv') return; ['envoi', 'pense'].forEach(i => $(i) && $(i).remove()); $('benv').disabled = false; $('dire').readOnly = false; $('dire').value = D.dire = t; etatAppel();
     if (!e || e.code !== 'cancelled') $('err').innerHTML = `<div class="err"><p>${esc(erreur(e))}</p>${btn('renvoyer', 'Réessayer')}</div>`;
   } finally { if (S.cur !== c) occupe = false; }
 }
-function finir() { const c = S.cur; if (!c) return va('bureau'); if (ctl) ctl.abort(); if (tts) try { tts.stop(); } catch (e) {} const res = E.clore(S, c); X.deb = { c, res }; S.cur = null; occupe = false; sauver(); va('debrief'); if (c.n) analyse(); }
+function finir() { const c = S.cur; if (!c) return va('bureau'); if (ctl) ctl.abort(); tais(); if (ecoute && dict) dict.stop().catch(() => {}); const res = E.clore(S, c); X.deb = { c, res }; S.cur = null; occupe = false; sauver(); va('debrief'); if (c.n) analyse(); }
 async function analyse() {
   const o = X.deb; o.err = ''; dessine();
   try {
@@ -235,7 +263,7 @@ const ACT = {
     const r = S.rdv.find(r => r.day === S.day); if (r && !X.sur) { X.sur = 1; return toast(`Tu as encore rendez-vous avec ${moi(E.p(S, r.pid))} aujourd'hui. Appuie encore si tu veux vraiment le rater.`); }
     X = {}; E.lendemain(S); sauver(); const n = $('nuit'); n.textContent = `${cap(E.jour(S.day))}, jour ${S.day}`; n.classList.remove('on'); void n.offsetWidth; n.classList.add('on'); va(S.fini ? 'bilan' : 'bureau');
   },
-  indice: () => { S.cur.indices++; sauver(); dessine(); }, raccrocher: finir, finir, renvoyer: () => parle($('dire').value), micro, voix: () => { S.voix = !S.voix; if (!S.voix && tts) try { tts.stop(); } catch (e) {} sauver(); dessine(); }, muet: () => { S.muet = !S.muet; sauver(); dessine(); },
+  indice: () => { S.cur.indices++; sauver(); dessine(); }, raccrocher: finir, finir, renvoyer: () => parle($('dire').value), micro, annuler: () => finDictee(false), reecouter: () => { if (ecoute) return; const c = S.cur, l = c.turns.filter(t => t.q === 'eux').pop(); dit(c.p, l.t); }, voix: () => { S.voix = !voixOn(); if (!S.voix) tais(); sauver(); dessine(); }, muet: () => { S.muet = !S.muet; sauver(); dessine(); },
   redeb: analyse, revoir: i => { const d = S.debriefs[i]; X.deb = { c: d.c, res: d.res, d: d.d, vieux: 1 }; va('debrief'); },
   rejouer: () => { const a = X.deb.c, n = E.ouvrir(S, a.kind, a.pid, { replay: 1, sujet: a.sujet }); Object.assign(n, a.dep, { turns: [a.turns[0]], probOk: false, rdvJ: a.rdvJ, rdvH: a.rdvH, prix: a.prixDep || a.prix, dep: a.dep }); S.cur = n; delete D.dire; sauver(); va('conv'); toast('Répétition : rien ne changera dans ta partie.'); },
   exo: k => { X.exo = null; oublie('x-'); va('exo', k); }, exore: k => { X.exo = null; va('exo', k); }, exonext: k => { X.exo = null; X.exoN = (X.exoN || 0) + 1; oublie('x-'); va('exo', k); }
@@ -267,8 +295,8 @@ function start(d) {
   else try { S = lire(JSON.parse(localStorage.getItem(CLE))); } catch (e) {}
   dessine(); chargerDb();
   const c = window.claude; if (!c || !c.use) return;
-  c.use('tts').then(t => { tts = t; if (t && V.n === 'conv' && !occupe) dessine(); }).catch(() => {});
-  c.use('dictation').then(d => { dict = d; if (!d) return; d.onPartial(({ text }) => { const z = $('dire'); if (z && !z.readOnly) z.value = D.dire = base + text; }); d.onFinal(({ text }) => { base += text.trim() + ' '; const z = $('dire'); if (z && !z.readOnly) z.value = D.dire = base; }); d.onState(({ state }) => { ecoute = state === 'listening'; const b = $('bmic'); if (b) b.textContent = ecoute ? 'Arrêter la dictée' : 'Dicter'; }); if (V.n === 'conv' && !occupe) dessine(); }).catch(() => {});
+  c.use('tts').then(t => { tts = t; if (t) { t.onState && t.onState(({ state }) => { parleEux = state === 'starting' || state === 'speaking'; etatAppel(); }); t.onSound && t.onSound(({ on }) => { const avant = sonOn; sonOn = on; if (on && !avant && sonPlateforme && V.n === 'conv' && S.cur) ACT.reecouter(); }); } if (t && V.n === 'conv' && !occupe) dessine(); }).catch(() => {});
+  c.use('dictation').then(d => { dict = d; if (!d) return; d.onPartial(({ text }) => { const z = $('dire'); if (z && !z.readOnly) z.value = D.dire = base + text; }); d.onFinal(({ text }) => { base += text.trim() + ' '; const z = $('dire'); if (z && !z.readOnly) z.value = D.dire = base; }); d.onState(({ state }) => { ecoute = state === 'listening'; etatAppel(); }); if (V.n === 'conv' && !occupe) dessine(); }).catch(() => {});
 }
 const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => S ? { S: JSON.parse(JSON.stringify(S)), V, D } : { V, D });
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);

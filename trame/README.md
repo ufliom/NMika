@@ -3,7 +3,7 @@
 App de téléphone pour concevoir des histoires, des jeux, des films, des séries et des BD.
 Tout est écrit en Rust, fonctionne hors ligne et reste sur l'appareil.
 
-**[Télécharger l'APK Android](https://github.com/ufliom/nmika/raw/claude/sweet-planck-g1o7ub/trame/apk/trame-0.1.0.apk)** (version 0.1.0, Android 8 ou plus récent, 64 bits)
+**[Télécharger l'APK Android](https://github.com/ufliom/nmika/raw/claude/sweet-planck-g1o7ub/trame/apk/trame-0.1.1.apk)** (version 0.1.1, Android 8 ou plus récent, 32 et 64 bits)
 
 ## Ce qu'on peut y faire
 
@@ -32,7 +32,7 @@ Tout est écrit en Rust, fonctionne hors ligne et reste sur l'appareil.
 ## Construire
 
 ```bash
-rustup target add wasm32-unknown-unknown aarch64-linux-android
+rustup target add wasm32-unknown-unknown aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 cargo install tauri-cli --version '^2' --locked
 
@@ -40,7 +40,7 @@ cargo test                                  # cœur
 ./build-ui.sh --dev && node e2e/run.js      # parcours complet
 
 # APK (SDK Android 37, NDK 28, ANDROID_HOME et NDK_HOME définis)
-cd app && cargo tauri android build --apk --target aarch64
+cd app && cargo tauri android build --apk --target aarch64 armv7 x86_64
 ```
 
 L'APK obtenu n'est pas signé : signez-le avec `apksigner` et votre propre clé, à ne jamais mettre dans le dépôt.

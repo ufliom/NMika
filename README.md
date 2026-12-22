@@ -1,3 +1,5 @@
+> Ce dépôt contient aussi **[Trame](trame/)**, une app de téléphone en Rust pour concevoir histoires, jeux et films.
+
 # NMika — correction d'exercices de géométrie de l'espace, sans approximation
 
 Objectif : ne **jamais** se fier à un « calcul de tête » de LLM. Chaque exercice est

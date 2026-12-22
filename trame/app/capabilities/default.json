@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "L'interface n'a accès qu'aux commandes de Trame, pas directement aux fichiers",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

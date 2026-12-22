@@ -1,0 +1,29 @@
+[package]
+name = "trame-ui"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "trame-ui"
+path = "src/main.rs"
+
+[dependencies]
+trame-core = { path = "../core" }
+leptos = { version = "0.8.23", features = ["csr"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+js-sys = "0.3"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+rexie = "0.6"
+gloo-timers = { version = "0.3", features = ["futures"] }
+console_error_panic_hook = "0.1"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+  "Window", "Document", "Element", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement",
+  "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageBitmap", "Blob", "BlobPropertyBag", "File", "FileList",
+  "Url", "History", "Location", "PointerEvent", "WheelEvent", "DomRect", "Navigator", "Clipboard", "HtmlAnchorElement",
+  "VisualViewport", "CssStyleDeclaration", "KeyboardEvent", "EventTarget", "SvgElement", "ScrollIntoViewOptions", "HtmlDocument", "DataTransfer", "TouchEvent",
+]

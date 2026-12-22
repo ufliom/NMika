@@ -1,0 +1,7 @@
+target/
+dist/
+.kotlin/
+app/gen/schemas/
+*.jks
+*.keystore
+*.apk

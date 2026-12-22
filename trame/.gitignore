@@ -5,3 +5,4 @@ app/gen/schemas/
 *.jks
 *.keystore
 *.apk
+!apk/*.apk

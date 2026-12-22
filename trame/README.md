@@ -3,6 +3,8 @@
 App de téléphone pour concevoir des histoires, des jeux, des films, des séries et des BD.
 Tout est écrit en Rust, fonctionne hors ligne et reste sur l'appareil.
 
+**[Télécharger l'APK Android](https://github.com/ufliom/nmika/raw/claude/sweet-planck-g1o7ub/trame/apk/trame-0.1.0.apk)** (version 0.1.0, Android 8 ou plus récent, 64 bits)
+
 ## Ce qu'on peut y faire
 
 - **Concept** : pitch, thème, ton, univers… Les champs changent selon le type de projet

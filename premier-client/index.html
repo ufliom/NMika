@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Premier Client</title>
+<meta name="claude:search" content="Jeu de simulation en français pour s'entraîner à trouver des clients, vendre et se faire payer. On gère 90 jours depuis un bureau illustré : prospects, appels joués par Claude, devis, factures, banque. Chaque échange est suivi d'un débrief. Aussi appelé simulateur de vente, jeu d'entrepreneur, tycoon commercial.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"><p class="attente">Le bureau s'installe…</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="nuit" aria-hidden="true"></div>
+<script src="engine.js"></script>
+<script src="prompts.js"></script>
+<script src="contenu.js"></script>
+<script>window.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);</script>
+<script src="dessins.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

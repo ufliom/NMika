@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
 const R = require('../core.js');
-const halles = R.STORES[0], IN = { a: 0, t: 0 }, OUT = { a: halles.aisles - 1, t: 0 };
+const halles = R.STORES.find(s => s.id === 'halles'), IN = { a: 0, t: 0 }, OUT = { a: halles.aisles - 1, t: 0 };
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
 const pts = n => Array.from({ length: n }, () => ({ a: Math.floor(rnd() * 7), t: rnd() }));
 
@@ -47,6 +47,7 @@ test('détection du magasin', () => {
   assert.equal(at(halles, 20).near[0].store.id, 'halles');
   assert.ok(at(halles, 20).sure);
   assert.equal(R.detect({ lat: 48, lon: 2, accuracy: 20 }, R.STORES).near.length, 0);
+  assert.equal(R.detect({ lat: 44.55, lon: -0.25, accuracy: 20 }, R.STORES).near.length, 0); // Langon : sans coordonnées, jamais deviné
   const twin = { ...halles, id: 'x', lat: halles.lat + .0002 };
   assert.equal(R.detect({ lat: halles.lat, lon: halles.lon, accuracy: 30 }, [halles, twin]).sure, false);
 });

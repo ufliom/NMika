@@ -12,7 +12,7 @@ Le GPS demande `localhost` ou HTTPS. Il envoie la position à OpenStreetMap (Ove
 
 ## Limites
 
-- Les magasins fournis sont fictifs.
+- Les magasins fournis sont fictifs, sauf E.Leclerc Langon, dont le plan et les coordonnées GPS restent à relever.
 - La position dans le magasin est déduite du dernier article coché ou du rayon touché, pas mesurée.
 - Le plan est schématique : allées parallèles, un couloir devant et un au fond.
 - La lecture des photos ne marche que dans la version publiée sur claude.ai.

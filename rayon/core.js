@@ -139,6 +139,8 @@
 
   const demo = (id, name, kind, lat, lon, text) => ({ id, name, kind, lat, lon, radius: 40, demo: true, ...(text ? parseMap(text) : { aisles: 0, sections: [] }) });
   const STORES = [
+    // Vrai magasin : plan et coordonnées GPS inconnus, à relever sur place.
+    { id: 'leclerc-langon', name: 'E.Leclerc Langon', aisles: 0, sections: [] },
     demo('halles', 'Marché des Halles', 'Supermarché', 45.76, 4.835, 'Fruits et légumes, Boulangerie\nBoucherie, Charcuterie, Fromages\nLait et œufs, Beurre et yaourts, Surgelés\nPâtes et riz, Sauces et conserves\nPetit déjeuner, Biscuits, Farine et sucre\nBoissons, Apéritif, Vins et bières\nHygiène, Entretien, Animaux'),
     demo('gare', 'Épicerie de la Gare', 'Petite surface', 45.764, 4.842, 'Fruits et légumes, Pain\nFrais et fromages, Boissons\nPâtes et conserves, Biscuits\nHygiène, Entretien'),
     demo('canal', 'Bio du Canal', 'Magasin bio', 45.757, 4.828, ''),

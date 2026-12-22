@@ -369,17 +369,19 @@ impl App {
     }
 
     pub async fn delete_project(self, id: Id) {
+        // Plus rien à enregistrer : une sauvegarde en attente recréerait le projet.
         self.saved.set_value(self.edits.get_value());
+        // Efface d'abord, affiche ensuite : l'écran ne doit pas annoncer une suppression non faite.
+        if let Err(e) = store::del(&project_key(&id)).await {
+            self.say(format!("Suppression impossible : {e}"));
+            return;
+        }
         self.swap(Route::Home);
         self.project.set(None);
         self.metas.update(|m| m.retain(|x| x.id != id));
-        let mut gone = store::del(&project_key(&id)).await;
+        self.say("Projet supprimé");
         for k in store::keys(&format!("a/{id}/")).await.unwrap_or_default() {
-            gone = gone.and(store::del(&k).await);
-        }
-        match gone {
-            Ok(()) => self.say("Projet supprimé"),
-            Err(e) => self.say(format!("Suppression incomplète : {e}")),
+            let _ = store::del(&k).await;
         }
     }
 
